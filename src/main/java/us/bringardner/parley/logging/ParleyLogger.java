@@ -314,10 +314,40 @@ public class ParleyLogger implements System.Logger {
 			return 0;
 		}
 		try {
-			return Durations.toIntMillis(Durations.parse(value));
+			return (int) Math.min(parseMillis(value), Integer.MAX_VALUE);
 		} catch (IllegalArgumentException e) {
 			System.err.println("Invalid "+PROPERTY_LOG_FLUSH_INTERVAL+" ("+value+"): "+e.getMessage()+". Every entry is written at once.");
 			return 0;
+		}
+	}
+
+	/**
+	 * A time as Parley's settings write it: a whole number with {@code ms}, {@code s}, {@code m},
+	 * {@code h} or {@code d} ({@code 250ms}, {@code 30s}); a number alone is milliseconds.
+	 */
+	private static long parseMillis(String value) {
+		String v = value.trim();
+		int end = 0;
+		while( end < v.length() && Character.isDigit(v.charAt(end)) ) {
+			end++;
+		}
+		if( end == 0 ) {
+			throw new IllegalArgumentException("not a whole number with ms, s, m, h or d, e.g. 30s");
+		}
+		long scale;
+		switch (v.substring(end).trim().toLowerCase(java.util.Locale.ROOT)) {
+		case "":
+		case "ms": scale = 1; break;
+		case "s": scale = 1000L; break;
+		case "m": scale = 60_000L; break;
+		case "h": scale = 3_600_000L; break;
+		case "d": scale = 86_400_000L; break;
+		default: throw new IllegalArgumentException("unknown unit (use ms, s, m, h or d)");
+		}
+		try {
+			return Math.multiplyExact(Long.parseLong(v.substring(0, end)), scale);
+		} catch (NumberFormatException | ArithmeticException e) {
+			throw new IllegalArgumentException("too long");
 		}
 	}
 
