@@ -23,9 +23,8 @@ import org.openjdk.jmh.annotations.Scope;
 import org.openjdk.jmh.annotations.State;
 
 /**
- * Compares what Parley logging costs: a ParleyLogger called directly, a Parley object logging
- * through BaseObject and the JDK's System.Logger to a ParleyLogger (what Parley code does in an
- * application that includes parley-logging), and java.util.logging called directly (what an
+ * Compares what Parley logging costs: a ParleyLogger called directly, the JDK's System.Logger
+ * with a ParleyLogger behind it (what an application that includes parley-logging does), and java.util.logging called directly (what an
  * application with no System.Logger provider writes with). {@link LoggerFixture} describes each.
  * <p>
  * It is a JMH benchmark, not a unit test: surefire doesn't run it. Run it with
@@ -47,7 +46,7 @@ import org.openjdk.jmh.annotations.State;
  * file-writing cases again with entries collected and written together, and
  * {@link NoLevelSetBenchmark} the calls a logger holds back when no parley.log.level is set.
  * {@link ViaLog4jBenchmark}, {@link ViaLogbackBenchmark} and {@link ViaJulBenchmark} (and their
- * Batched classes) measure a Parley object with Log4j, Logback or java.util.logging behind
+ * Batched classes) measure System.Logger with Log4j, Logback or java.util.logging behind
  * System.Logger; each is a class of its own because its JVMs need their own System.LoggerFinder.
  * <p>
  * What is measured (average time per call):
@@ -66,7 +65,7 @@ import org.openjdk.jmh.annotations.State;
 @State(Scope.Benchmark)
 public class LoggerBenchmark extends AbstractLoggerBenchmark {
 
-	@Param({LoggerFixture.PARLEY, LoggerFixture.BASE_OBJECT, LoggerFixture.JUL, LoggerFixture.LOG4J, LoggerFixture.LOGBACK})
+	@Param({LoggerFixture.PARLEY, LoggerFixture.SYSTEM_LOGGER, LoggerFixture.JUL, LoggerFixture.LOG4J, LoggerFixture.LOGBACK})
 	public String loggerType;
 
 	@Override

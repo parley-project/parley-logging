@@ -2,6 +2,19 @@
 
 ## parley-logging 2.0.0 (unreleased)
 
+### Changed (2026-11-25: independent of parley-core)
+
+- **No dependency on parley-core** (or any other Parley module): `LogLevel` and `LogContext`
+  are in this module's package (`us.bringardner.parley.logging`), copies of parley-core's, the flush interval is read by a
+  small private parser (`ms/s/m/h/d`, a bare number is milliseconds),
+  and the level-name lookup is `ParleyLoggerFinder`'s own. `LogContext` here has its own thread-local: an ID
+  set with parley-core's `LogContext` is not seen by this module's `labels.context` field.
+- **A level setting is the level**: a logger under `us.bringardner.` gets the nearest `parley.log.level`
+  system property's level (INFO means INFO), where it let everything through for `BaseObject` to
+  restrict. `ParleyLoggerFinder.PROPERTY_LOG_LEVEL` is the property's name.
+- The tests and the benchmark no longer use `BaseObject` or `LogHelper`; the benchmark's `BaseObject...`
+  cases are `System.Logger...` ones (`SystemLoggerToParleyLogger` and so on).
+
 ### Added (2026-11-11: To-Do 19.8, JSON entries)
 
 - **`parley.log.format=json`**: `ParleyLogger` writes each entry as one JSON object on a line, with
