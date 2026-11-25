@@ -24,9 +24,9 @@ import org.openjdk.jmh.annotations.Scope;
 import org.openjdk.jmh.annotations.State;
 
 /**
- * {@link LoggerBenchmark}'s level check and disabled debug calls for a Parley object when no
- * parley.log.level is set: BaseObject then passes every message on, and parley-logging's logger
- * holds DEBUG and INFO back, looking at the parley.log.level settings for each one. This is what a
+ * {@link LoggerBenchmark}'s level check and disabled debug calls for System.Logger when no
+ * parley.log.level is set: parley-logging's logger holds DEBUG and INFO back, looking at the
+ * parley.log.level settings for each one. This is what a
  * debug call costs in an application that sets no level (fsh, for one).
  * <p>
  * The benchmark methods have LoggerBenchmark's names, so {@link LoggerBenchmarkRunner} puts the
@@ -37,7 +37,7 @@ import org.openjdk.jmh.annotations.State;
 @State(Scope.Benchmark)
 public class NoLevelSetBenchmark extends AbstractBenchmark {
 
-	@Param({LoggerFixture.BASE_OBJECT_DEFAULT})
+	@Param({LoggerFixture.SYSTEM_LOGGER_DEFAULT})
 	public String loggerType;
 
 	@Override

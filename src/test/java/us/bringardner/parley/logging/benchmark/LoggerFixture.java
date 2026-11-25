@@ -27,9 +27,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
-import us.bringardner.parley.core.BaseObject;
-import us.bringardner.parley.core.LogLevel;
-import us.bringardner.parley.core.util.LogHelper;
+import us.bringardner.parley.logging.LogLevel;
+import us.bringardner.parley.logging.ParleyLoggerFinder;
 import us.bringardner.parley.logging.ParleyLogger;
 
 /**
@@ -39,18 +38,16 @@ import us.bringardner.parley.logging.ParleyLogger;
  * The logger types:
  * <ol>
  * <li>{@link #PARLEY}: a ParleyLogger called directly, as a System.Logger, at level INFO.</li>
- * <li>{@link #BASE_OBJECT}: a Parley object logging through BaseObject (logInfo, logDebug ...), which
- *     calls the JDK's System.Logger, which parley-logging's ParleyLoggerFinder gives a ParleyLogger:
- *     what Parley code does in an application that includes parley-logging. parley.log.level is INFO.</li>
- * <li>{@link #BASE_OBJECT_DEFAULT}: the same with no parley.log.level set, so BaseObject passes
- *     everything on and the logger holds DEBUG and INFO back (it looks at the parley.log.level
- *     settings for each such message). Only the level check and the debug calls are measured.</li>
+ * <li>{@link #SYSTEM_LOGGER}: the JDK's System.Logger, which parley-logging's ParleyLoggerFinder gives a
+ *     ParleyLogger: what an application that includes parley-logging does. parley.log.level is INFO.</li>
+ * <li>{@link #SYSTEM_LOGGER_DEFAULT}: the same with no parley.log.level set, so the logger holds DEBUG and
+ *     INFO back (it looks at the parley.log.level settings for each such message). Only the level check and the debug calls are measured.</li>
  * <li>{@link #JUL}: java.util.logging called directly, at level INFO: what an application with no
  *     System.Logger provider writes with.</li>
  * <li>{@link #LOG4J}: Log4j 2 called directly (its own API), at level INFO.</li>
  * <li>{@link #LOGBACK}: Logback called directly (through SLF4J, its API), at level INFO.</li>
- * <li>{@link #BASE_OBJECT_LOG4J}, {@link #BASE_OBJECT_LOGBACK} and {@link #BASE_OBJECT_JUL}: a Parley
- *     object logging through BaseObject and System.Logger, as in {@link #BASE_OBJECT}, with Log4j 2
+ * <li>{@link #SYSTEM_LOGGER_LOG4J}, {@link #SYSTEM_LOGGER_LOGBACK} and {@link #SYSTEM_LOGGER_JUL}: a Parley
+ *     application logging through System.Logger, as in {@link #SYSTEM_LOGGER}, with Log4j 2
  *     (its log4j-jpl bridge), Logback (SLF4J's slf4j-jdk-platform-logging bridge) or
  *     java.util.logging (the JDK's own, when a JVM has no provider) behind System.Logger: what Parley
  *     code costs in an application that uses that logging system. Each is set up as it is when called
@@ -80,11 +77,11 @@ final class LoggerFixture implements AutoCloseable {
 
 	/** The logger types, the values of the benchmarks' loggerType parameter. */
 	static final String PARLEY = "ParleyLogger";
-	static final String BASE_OBJECT = "BaseObjectToParleyLogger";
-	static final String BASE_OBJECT_LOG4J = "BaseObjectToLog4j";
-	static final String BASE_OBJECT_LOGBACK = "BaseObjectToLogback";
-	static final String BASE_OBJECT_JUL = "BaseObjectToJavaUtilLogging";
-	static final String BASE_OBJECT_DEFAULT = "BaseObjectNoLevelSet";
+	static final String SYSTEM_LOGGER = "SystemLoggerToParleyLogger";
+	static final String SYSTEM_LOGGER_LOG4J = "SystemLoggerToLog4j";
+	static final String SYSTEM_LOGGER_LOGBACK = "SystemLoggerToLogback";
+	static final String SYSTEM_LOGGER_JUL = "SystemLoggerToJavaUtilLogging";
+	static final String SYSTEM_LOGGER_DEFAULT = "SystemLoggerNoLevelSet";
 	static final String JUL = "JavaUtilLogging";
 	static final String LOG4J = "Log4j";
 	static final String LOGBACK = "Logback";
@@ -145,31 +142,31 @@ final class LoggerFixture implements AutoCloseable {
 				setParleyProperties(file, batched);
 				logger = new DirectLogger(new ParleyLogger(LOGGER_NAME, LogLevel.INFO));
 				break;
-			case BASE_OBJECT:
+			case SYSTEM_LOGGER:
 				setParleyProperties(file, batched);
-				System.setProperty(BaseObject.PROPERTY_LOG_LEVEL, "INFO");
-				logger = new BaseObjectLogger(new LogHelper(LOGGER_NAME));
+				System.setProperty(ParleyLoggerFinder.PROPERTY_LOG_LEVEL, "INFO");
+				logger = new SystemBenchLogger(System.getLogger(LOGGER_NAME));
 				finder = FINDER_CLASS_PARLEY;
 				break;
-			case BASE_OBJECT_LOG4J:
+			case SYSTEM_LOGGER_LOG4J:
 				useLog4jFile(file, batched);
-				logger = baseObjectAtInfo();
+				logger = systemLoggerAtInfo();
 				finder = FINDER_CLASS_LOG4J;
 				break;
-			case BASE_OBJECT_LOGBACK:
+			case SYSTEM_LOGGER_LOGBACK:
 				useLogbackFile(file, batched);
-				logger = baseObjectAtInfo();
+				logger = systemLoggerAtInfo();
 				finder = FINDER_CLASS_SLF4J;
 				break;
-			case BASE_OBJECT_JUL:
+			case SYSTEM_LOGGER_JUL:
 				useJulFile(file, batched);
-				logger = baseObjectAtInfo();
+				logger = systemLoggerAtInfo();
 				finder = FINDER_CLASS_JUL;
 				break;
-			case BASE_OBJECT_DEFAULT:
+			case SYSTEM_LOGGER_DEFAULT:
 				setParleyProperties(file, batched);
-				System.clearProperty(BaseObject.PROPERTY_LOG_LEVEL);
-				logger = new BaseObjectLogger(new LogHelper(LOGGER_NAME));
+				System.clearProperty(ParleyLoggerFinder.PROPERTY_LOG_LEVEL);
+				logger = new SystemBenchLogger(System.getLogger(LOGGER_NAME));
 				infoExpected = false;
 				finder = FINDER_CLASS_PARLEY;
 				break;
@@ -204,10 +201,10 @@ final class LoggerFixture implements AutoCloseable {
 		}
 	}
 
-	/** A Parley object with parley.log.level=INFO: BaseObject holds DEBUG back, and what it passes goes to System.Logger. */
-	private static BenchLogger baseObjectAtInfo() {
-		System.setProperty(BaseObject.PROPERTY_LOG_LEVEL, "INFO");
-		return new BaseObjectLogger(new LogHelper(LOGGER_NAME));
+	/** System.Logger with parley.log.level=INFO, whatever is behind it. */
+	private static BenchLogger systemLoggerAtInfo() {
+		System.setProperty(ParleyLoggerFinder.PROPERTY_LOG_LEVEL, "INFO");
+		return new SystemBenchLogger(System.getLogger(LOGGER_NAME));
 	}
 
 	private static void setParleyProperties(Path file, boolean batched) {
@@ -323,13 +320,13 @@ final class LoggerFixture implements AutoCloseable {
 	@Override
 	public void close() throws IOException {
 		try {
-			if( LOG4J.equals(type) || BASE_OBJECT_LOG4J.equals(type) ) {
+			if( LOG4J.equals(type) || SYSTEM_LOGGER_LOG4J.equals(type) ) {
 				org.apache.logging.log4j.LogManager.shutdown();
-			} else if( LOGBACK.equals(type) || BASE_OBJECT_LOGBACK.equals(type) ) {
+			} else if( LOGBACK.equals(type) || SYSTEM_LOGGER_LOGBACK.equals(type) ) {
 				if( logbackContext != null ) {
 					logbackContext.stop();
 				}
-			} else if( JUL.equals(type) || BASE_OBJECT_JUL.equals(type) ) {
+			} else if( JUL.equals(type) || SYSTEM_LOGGER_JUL.equals(type) ) {
 				if( julFlusher != null ) {
 					julFlusher.shutdownNow();
 					try {
@@ -400,47 +397,47 @@ final class LoggerFixture implements AutoCloseable {
 		}
 	}
 
-	/** A Parley object's own logging calls (BaseObject, then System.Logger, then ParleyLogger). */
-	private static final class BaseObjectLogger implements BenchLogger {
-		private final BaseObject object;
+	/** An application's own logging calls: System.Logger, then whatever the JVM's System.LoggerFinder makes (ParleyLogger, Log4j, Logback or java.util.logging). */
+	private static final class SystemBenchLogger implements BenchLogger {
+		private final System.Logger logger;
 
-		BaseObjectLogger(BaseObject object) {
-			this.object = object;
+		SystemBenchLogger(System.Logger logger) {
+			this.logger = logger;
 		}
 
 		@Override
 		public boolean isDebugEnabled() {
-			return object.isDebugEnabled();
+			return logger.isLoggable(System.Logger.Level.DEBUG);
 		}
 
 		@Override
 		public boolean isInfoEnabled() {
-			return object.isInfoEnabled();
+			return logger.isLoggable(System.Logger.Level.INFO);
 		}
 
 		@Override
 		public boolean isWarnEnabled() {
-			return object.isWarnEnabled();
+			return logger.isLoggable(System.Logger.Level.WARNING);
 		}
 
 		@Override
 		public void debug(String msg) {
-			object.logDebug(msg);
+			logger.log(System.Logger.Level.DEBUG, msg);
 		}
 
 		@Override
 		public void debug(Supplier<String> msg) {
-			object.logDebug(msg);
+			logger.log(System.Logger.Level.DEBUG, msg);
 		}
 
 		@Override
 		public void info(String msg) {
-			object.logInfo(msg);
+			logger.log(System.Logger.Level.INFO, msg);
 		}
 
 		@Override
 		public void warn(String msg, Throwable error) {
-			object.logWarn(msg, error);
+			logger.log(System.Logger.Level.WARNING, msg, error);
 		}
 	}
 

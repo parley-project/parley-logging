@@ -38,10 +38,8 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import us.bringardner.parley.core.BaseObject;
-import us.bringardner.parley.core.LogContext;
-import us.bringardner.parley.core.LogLevel;
-import us.bringardner.parley.core.util.LogHelper;
+import us.bringardner.parley.logging.LogContext;
+import us.bringardner.parley.logging.LogLevel;
 import us.bringardner.parley.logging.ParleyLogger;
 
 /**
@@ -238,21 +236,20 @@ public class TestParleyLoggerJson {
 		} finally {
 			System.clearProperty(FORMAT);
 		}
-		LogHelper helper = new LogHelper(name);
 		logger.setOut(ps);
 		logger.setErr(ps);
 		try {
-			helper.logWarn("before the session");
+			logger.log(System.Logger.Level.WARNING, "before the session");
 			try (LogContext.Scope scope = LogContext.enter("Pop3Server-4127")) {
-				//  BaseObject writes "[Pop3Server-4127] Connected ..."
-				helper.logWarn("Connected from 192.0.2.7");
-				helper.logError("Failed", new IOException("reset"));
-				//  Not through BaseObject: no ID in the text, and still the thread's field
+				//  A caller that puts the ID in front of its message: "[Pop3Server-4127] Connected ..."
+				logger.log(System.Logger.Level.WARNING, "[Pop3Server-4127] Connected from 192.0.2.7");
+				logger.log(System.Logger.Level.ERROR, "[Pop3Server-4127] Failed", new IOException("reset"));
+				//  Not prefixed: no ID in the text, and still the thread's field
 				logger.log(System.Logger.Level.WARNING, "direct");
-				logger.log(System.Logger.Level.WARNING, "[Pop3Server-4127]no space, so not BaseObject's");
+				logger.log(System.Logger.Level.WARNING, "[Pop3Server-4127]no space, so not a prefix");
 				logger.log(System.Logger.Level.WARNING, "[Pop3Server-41270] another ID");
 			}
-			helper.logWarn("after the session");
+			logger.log(System.Logger.Level.WARNING, "after the session");
 		} finally {
 			logger.setOut(null);
 			logger.setErr(null);
@@ -276,7 +273,7 @@ public class TestParleyLoggerJson {
 
 		assertEquals("Pop3Server-4127", parse(lines[3]).get("labels.context"));
 		assertEquals("direct", parse(lines[3]).get("message"));
-		assertEquals("[Pop3Server-4127]no space, so not BaseObject's", parse(lines[4]).get("message"));
+		assertEquals("[Pop3Server-4127]no space, so not a prefix", parse(lines[4]).get("message"));
 		assertEquals("[Pop3Server-41270] another ID", parse(lines[5]).get("message"));
 
 		assertFalse(parse(lines[6]).containsKey("labels.context"), "The ID ends with its scope");

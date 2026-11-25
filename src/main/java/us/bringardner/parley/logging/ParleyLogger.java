@@ -41,20 +41,17 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
-import us.bringardner.parley.core.LogContext;
-import us.bringardner.parley.core.LogLevel;
-import us.bringardner.parley.core.util.Durations;
 
 /**
  * Parley's own log writer: a {@link System.Logger} that writes one line an entry
  * ({@code yyyy-MM-dd'T'HH:mm:ss.SSS+HH:MM [thread] LEVEL name - message}, then any stack trace) to System.out,
  * System.err or a log file. {@link ParleyLoggerFinder} makes it the JVM's System.Logger, so that
- * BaseObject's logging (and anything else that logs through System.Logger) is written here.
+ * everything that logs through System.Logger (the JDK, libraries, an application) is written here.
  * <p>
  * With {@value #PROPERTY_LOG_FORMAT} set to json, an entry is one JSON object on a line instead
  * (see {@link #PROPERTY_LOG_FORMAT}), for a log store that indexes fields.
  * <p>
- * It is not a BaseObject, so it never logs into itself. Its settings are system properties, read when
+ * It logs nothing of its own into the logging system, so it never logs into itself. Its settings are system properties, read when
  * the logger is made: {@value #PROPERTY_LOG_FILE}, {@value #PROPERTY_LOG_FILE_MAX_SIZE},
  * {@value #PROPERTY_LOG_FILE_COUNT}, {@value #PROPERTY_LOG_FLUSH_INTERVAL} and {@value #PROPERTY_LOG_FORMAT}.
  */
@@ -93,9 +90,9 @@ public class ParleyLogger implements System.Logger {
 	 * <li>{@code ecs.version}: {@value #ECS_VERSION}.</li>
 	 * <li>{@code log.logger}: the logger's name.</li>
 	 * <li>{@code process.thread.name}: the thread that logged.</li>
-	 * <li>{@code labels.context}: the ID of the work the thread is doing (parley-core's LogContext: a
-	 *     server's session, a queued message), when it has one. BaseObject puts that ID in front of
-	 *     the message text ("[Pop3Server-4127] ..."); here it is taken out of the text.</li>
+	 * <li>{@code labels.context}: the ID of the work the thread is doing ({@link LogContext}: a
+	 *     server's session, a queued message), when it has one. A message that starts with that ID in
+	 *     brackets ("[Pop3Server-4127] ...") has it taken out of the text.</li>
 	 * <li>{@code error.type}, {@code error.message} and {@code error.stack_trace}: an exception's class,
 	 *     message (when it has one) and stack trace, when the entry has an exception.</li>
 	 * </ol>
@@ -661,7 +658,7 @@ public class ParleyLogger implements System.Logger {
 	private String formatJson(LogLevel level, String msg, Throwable error) {
 		String thread = Thread.currentThread().getName();
 		String text = String.valueOf(msg);
-		//  The ID of the work this thread is doing. BaseObject put it in front of the message: "[id] message"
+		//  The ID of the work this thread is doing. A caller may have put it in front of the message: "[id] message"
 		String context = LogContext.get();
 		if( context != null && text.length() >= context.length() + 3 && text.charAt(0) == '['
 				&& text.startsWith(context, 1) && text.startsWith("] ", context.length() + 1) ) {

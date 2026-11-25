@@ -5,11 +5,12 @@ Parley's own log writer, for **applications**: `ParleyLogger`, which writes one 
 `System.LoggerFinder` that makes it the JVM's `System.Logger`.
 
 - Java 11 or later
-- Depends on parley-core
+- No dependencies: it compiles and runs without parley-core or any other Parley module
 - Apache License 2.0
 
-Parley's libraries log through parley-core's `BaseObject`, which writes to the JDK's `System.Logger`:
-the application decides what writes the messages. An application that includes parley-logging gets
+Parley's libraries log through parley-core's `BaseObject`, which can write to the JDK's `System.Logger`
+(parley-core's `SystemLogger`), as can the JDK and other libraries: the application decides what
+writes the messages. An application that includes parley-logging gets
 `ParleyLogger`; one that includes another provider (log4j's `log4j-jpl`, SLF4J's
 `slf4j-jdk-platform-logging`) gets that; one with none gets java.util.logging.
 
@@ -35,24 +36,23 @@ Nothing else is needed: `META-INF/services/java.lang.System$LoggerFinder` instal
 No application has to set a level: when no `parley.log.level` system property covers a logger's
 name, the logger lets `WARN` and `ERROR` through.
 
-- A logger named under `us.bringardner.` is Parley's: its messages come through `BaseObject`. When a
-  `parley.log.level` system property covers its name (`parley.log.level.pop3.server.Pop3Server`, then
-  `parley.log.level.pop3.server`, `parley.log.level.pop3`, then `parley.log.level`), `BaseObject` has
-  already decided with it and the logger lets everything through (see parley-core's README). When
-  none does, the logger lets `WARN` and `ERROR` through. The settings are looked at each time a
-  message below `WARN` arrives, so one made after the logger (a server that loads its properties file
-  when it starts) counts.
-- Any other logger (the JDK's, JMX's, HttpClient's) uses the nearest `parley.log.level` system
-  property for its name (`parley.log.level.javax.management`, then `parley.log.level.javax`, then
-  `parley.log.level`), `WARN` when none is set, so their DEBUG and TRACE messages don't flood the log.
-  These loggers are made once per name and read their settings then.
+A logger's level is the nearest `parley.log.level` system property that covers its name, `WARN` when
+none does. A name under `us.bringardner.parley.` (or `us.bringardner.`) is looked up without that
+prefix, so `parley.log.level.pop3` sets every POP3 logger (`parley.log.level.pop3.server.Pop3Server`,
+then `parley.log.level.pop3.server`, `parley.log.level.pop3`, then `parley.log.level`); any other name
+is used as it is (`parley.log.level.javax.management`, then `parley.log.level.javax`, then
+`parley.log.level`), so the JDK's and libraries' DEBUG and TRACE messages don't flood the log.
+
+- A logger named under `us.bringardner.` is Parley's: its settings are looked at each time a message
+  below `WARN` arrives, so one made after the logger (a server that loads its properties file when it
+  starts) counts.
+- Any other logger (the JDK's, JMX's, HttpClient's) is made once per name and reads its settings then.
 
 `ParleyLogger.setLevel` on a logger wins over both.
 
-The logger's level is the only one a `System.Logger` knows. A level an object was given with
-`BaseObject.setLogLevel`, or a `parley.log.level` in an object's own configuration, decides what
-`BaseObject` passes on; the logger then decides again. To see a Parley object's INFO or DEBUG
-messages, set a `parley.log.level` system property that covers it (`-Dparley.log.level.pop3=DEBUG`).
+The logger's level is the only one a `System.Logger` knows. To see a Parley object's INFO or DEBUG
+messages when it logs through `System.Logger`, set a `parley.log.level` system property that covers
+it (`-Dparley.log.level.pop3=DEBUG`).
 
 ## Settings
 
@@ -101,7 +101,7 @@ systems' in the same store:
 | `ecs.version` | The version of the schema the names are from. |
 | `log.logger` | The logger's name (for a Parley object, its class). |
 | `process.thread.name` | The thread that logged. |
-| `labels.context` | The ID of the work the thread is doing, when it has one: a server's session (`Pop3Server-4127`) or a queued message's ID (parley-core's `LogContext`). Filter on it to follow one connection or one message. In the text form the ID is in front of the message (`[Pop3Server-4127] Login ...`); here it is taken out of the message. |
+| `labels.context` | The ID of the work the thread is doing, when it has one: a server's session (`Pop3Server-4127`) or a queued message's ID (this module's `LogContext`; it keeps its own thread-local, so an ID parley-core's `LogContext` holds is not seen here). Filter on it to follow one connection or one message. In the text form the ID is in front of the message (`[Pop3Server-4127] Login ...`); here it is taken out of the message. |
 | `error.type`, `error.message`, `error.stack_trace` | An exception's class, its message (when it has one) and its stack trace, when the entry has an exception. |
 
 Every value is a string, and the fields are always in this order. The layout is fixed: an
@@ -123,15 +123,14 @@ mvn verify
 1. `ParleyLogger`: a `ParleyLogger` called directly, as the `System.Logger` it is.
 2. `JavaUtilLogging`, `Log4j`, `Logback`: `java.util.logging`, Log4j 2 and Logback (through SLF4J)
    called directly.
-3. `BaseObjectToParleyLogger`: a Parley object logging through `BaseObject` and the JDK's
-   `System.Logger` to a `ParleyLogger`, with `parley.log.level=INFO`. This is what Parley code does
-   in an application that includes parley-logging.
-4. `BaseObjectToLog4j`, `BaseObjectToLogback`, `BaseObjectToJavaUtilLogging` (the `Via...Benchmark`
-   classes): the same Parley object with Log4j 2 (its `log4j-jpl` bridge), Logback (SLF4J's
+3. `SystemLoggerToParleyLogger`: the JDK's `System.Logger` with a `ParleyLogger` behind it and
+   `parley.log.level=INFO`. This is what an application that includes parley-logging does.
+4. `SystemLoggerToLog4j`, `SystemLoggerToLogback`, `SystemLoggerToJavaUtilLogging` (the `Via...Benchmark`
+   classes): the same `System.Logger` calls with Log4j 2 (its `log4j-jpl` bridge), Logback (SLF4J's
    `slf4j-jdk-platform-logging` bridge) or `java.util.logging` (the JDK's own, when there is no
-   provider) behind `System.Logger`: what Parley code costs in an application that uses that
+   provider) behind `System.Logger`: what logging costs in an application that uses that
    logging system.
-5. `BaseObjectNoLevelSet` (`NoLevelSetBenchmark`): the Parley object and `ParleyLogger` again with
+5. `SystemLoggerNoLevelSet` (`NoLevelSetBenchmark`): `System.Logger` and `ParleyLogger` again with
    no `parley.log.level` set, where the logger holds DEBUG and INFO back and looks at the settings
    for each such message. Only the level check and the debug calls are measured.
 

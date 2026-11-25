@@ -18,15 +18,13 @@ import java.util.ResourceBundle;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import us.bringardner.parley.core.BaseObject;
-import us.bringardner.parley.core.LogLevel;
-import us.bringardner.parley.core.util.LogHelper;
+import us.bringardner.parley.logging.LogLevel;
 import us.bringardner.parley.logging.ParleyLogger;
 import us.bringardner.parley.logging.ParleyLoggerFinder;
 
 /**
  * ParleyLogger as a System.Logger, and ParleyLoggerFinder: installed from META-INF/services, the
- * levels it makes loggers with, and BaseObject writing through it.
+ * levels it makes loggers with, and System.Logger calls written through it.
  */
 public class TestParleyLogger {
 
@@ -108,7 +106,6 @@ public class TestParleyLogger {
 		String name = "us.bringardner.parley.test.warn.Default";
 		String[] keys = { "parley.log.level", "parley.log.level.test.warn" };
 		ParleyLogger logger = (ParleyLogger) System.getLogger(name);
-		LogHelper helper = new LogHelper(name);
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
 		logger.setOut(new PrintStream(out, true));
 		logger.setErr(new PrintStream(out, true));
@@ -119,41 +116,30 @@ public class TestParleyLogger {
 			assertTrue(logger.isLoggable(System.Logger.Level.WARNING));
 			assertTrue(logger.isLoggable(System.Logger.Level.ERROR));
 			assertFalse(logger.isLoggable(System.Logger.Level.OFF));
-			helper.logDebug("default debug");
-			helper.logInfo("default info");
-			helper.logWarn("default warn");
-			helper.logError("default error");
+			logger.log(System.Logger.Level.DEBUG, "default debug");
+			logger.log(System.Logger.Level.INFO, "default info");
+			logger.log(System.Logger.Level.WARNING, "default warn");
+			logger.log(System.Logger.Level.ERROR, "default error");
 
-			//  A setting made after the logger was (a server reading its properties file) counts
+			//  A setting made after the logger was (a server reading its properties file) counts, at the level it names
 			System.setProperty("parley.log.level", "INFO");
-			BaseObject.refreshLogLevels();
-			assertEquals(LogLevel.DEBUG, logger.getLevel(), "BaseObject decides once a setting covers the name");
-			helper.logDebug("info setting debug");
-			helper.logInfo("info setting info");
+			assertEquals(LogLevel.INFO, logger.getLevel());
+			logger.log(System.Logger.Level.DEBUG, "info setting debug");
+			logger.log(System.Logger.Level.INFO, "info setting info");
 
 			System.clearProperty("parley.log.level");
 			System.setProperty("parley.log.level.test.warn", "DEBUG");
-			BaseObject.refreshLogLevels();
-			helper.logDebug("module setting debug");
+			assertEquals(LogLevel.DEBUG, logger.getLevel());
+			logger.log(System.Logger.Level.DEBUG, "module setting debug");
 
 			//  An empty setting is no setting
 			System.setProperty("parley.log.level.test.warn", " ");
-			BaseObject.refreshLogLevels();
 			assertEquals(LogLevel.WARN, logger.getLevel());
-			helper.logInfo("empty setting info");
-
-			//  An object's own level is BaseObject's; the logger still decides
-			System.clearProperty("parley.log.level.test.warn");
-			BaseObject.refreshLogLevels();
-			helper.setLogLevel(LogLevel.DEBUG);
-			helper.logDebug("object level debug");
-			helper.setLogLevel(LogLevel.ERROR);
-			helper.logWarn("object level warn");
+			logger.log(System.Logger.Level.INFO, "empty setting info");
 		} finally {
 			for(String k : keys) {
 				System.clearProperty(k);
 			}
-			BaseObject.refreshLogLevels();
 			logger.setOut(null);
 			logger.setErr(null);
 		}
@@ -166,8 +152,6 @@ public class TestParleyLogger {
 		assertTrue(o.contains("INFO " + name + " - info setting info"), o);
 		assertTrue(o.contains("DEBUG " + name + " - module setting debug"), o);
 		assertFalse(o.contains("empty setting info"), o);
-		assertFalse(o.contains("object level debug"), o);
-		assertFalse(o.contains("object level warn"), o);
 	}
 
 	@Test
@@ -204,12 +188,13 @@ public class TestParleyLogger {
 			System.setProperty("parley.log.level.pop3", "NONE");
 			assertEquals(LogLevel.DEBUG, ParleyLoggerFinder.levelFor("javax.management.mbeanserver"), "the nearest name");
 			assertEquals(LogLevel.ERROR, ParleyLoggerFinder.levelFor("jdk.internal.httpclient.debug"), "parley.log.level");
-			assertEquals(LogLevel.DEBUG, ParleyLoggerFinder.levelFor("us.bringardner.parley.pop3.Pop3Client"),
-					"BaseObject reads parley.log.level for Parley loggers, not the finder");
-			assertEquals(LogLevel.DEBUG, ParleyLoggerFinder.levelFor("us.bringardner.fsh.Shell"), "parley.log.level covers every Parley logger");
+			assertEquals(LogLevel.NONE, ParleyLoggerFinder.levelFor("us.bringardner.parley.pop3.Pop3Client"),
+					"parley.log.level.pop3 is the nearest for a Parley logger, too");
+			assertEquals(LogLevel.ERROR, ParleyLoggerFinder.levelFor("us.bringardner.fsh.Shell"), "parley.log.level covers every Parley logger");
 
 			System.clearProperty("parley.log.level");
-			assertEquals(LogLevel.DEBUG, ParleyLoggerFinder.levelFor("us.bringardner.parley.pop3.Pop3Client"), "parley.log.level.pop3 covers it");
+			assertEquals(LogLevel.NONE, ParleyLoggerFinder.levelFor("us.bringardner.parley.pop3.Pop3Client"), "parley.log.level.pop3 covers it");
+			assertEquals(LogLevel.WARN, ParleyLoggerFinder.levelFor("us.bringardner.fsh.Shell"), "nothing covers it");
 			assertEquals(LogLevel.WARN, ParleyLoggerFinder.levelFor("us.bringardner.parley.smtp.SmtpClient"), "nothing covers it");
 		} finally {
 			for(String k : keys) {
@@ -219,31 +204,30 @@ public class TestParleyLogger {
 	}
 
 	@Test
-	public void testBaseObjectWritesThroughParleyLogger() {
-		LogHelper helper = new LogHelper("us.bringardner.parley.test.ThroughBaseObject");
-		ParleyLogger logger = (ParleyLogger) System.getLogger("us.bringardner.parley.test.ThroughBaseObject");
+	public void testSystemLoggerWritesThroughParleyLogger() {
+		String name = "us.bringardner.parley.test.ThroughSystemLogger";
+		System.Logger logger = System.getLogger(name);
+		ParleyLogger parley = (ParleyLogger) logger;
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
 		ByteArrayOutputStream err = new ByteArrayOutputStream();
-		logger.setOut(new PrintStream(out, true));
-		logger.setErr(new PrintStream(err, true));
+		parley.setOut(new PrintStream(out, true));
+		parley.setErr(new PrintStream(err, true));
 		try {
 			//  (with no setting the logger would hold DEBUG and INFO back)
-			System.setProperty("parley.log.level.test.ThroughBaseObject", "DEBUG");
-			BaseObject.refreshLogLevels();
-			helper.logDebug("debug from BaseObject");
-			helper.setLogLevel(LogLevel.INFO);
-			helper.logDebug("held back by BaseObject");
-			helper.logInfo(() -> "lazy info");
+			System.setProperty("parley.log.level.test.ThroughSystemLogger", "DEBUG");
+			logger.log(System.Logger.Level.DEBUG, "debug from System.Logger");
+			parley.setLevel(LogLevel.INFO);
+			logger.log(System.Logger.Level.DEBUG, "held back by the level");
+			logger.log(System.Logger.Level.INFO, () -> "lazy info");
 		} finally {
-			System.clearProperty("parley.log.level.test.ThroughBaseObject");
-			BaseObject.refreshLogLevels();
-			logger.setOut(null);
-			logger.setErr(null);
+			System.clearProperty("parley.log.level.test.ThroughSystemLogger");
+			parley.setOut(null);
+			parley.setErr(null);
 		}
 		String o = out.toString();
-		assertTrue(o.contains("DEBUG us.bringardner.parley.test.ThroughBaseObject - debug from BaseObject"), o);
+		assertTrue(o.contains("DEBUG " + name + " - debug from System.Logger"), o);
 		assertFalse(o.contains("held back"), o);
-		assertTrue(o.contains("INFO us.bringardner.parley.test.ThroughBaseObject - lazy info"), o);
+		assertTrue(o.contains("INFO " + name + " - lazy info"), o);
 	}
 
 	@Test
@@ -322,7 +306,13 @@ public class TestParleyLogger {
 	}
 
 	@Test
-	public void testLevelNameIsBaseObjects() {
-		assertEquals("pop3.server.Pop3Server", BaseObject.levelName("us.bringardner.parley.pop3.server.Pop3Server"));
+	public void testLevelsAreLookedUpWithoutTheParleyPackage() {
+		try {
+			System.setProperty("parley.log.level.pop3.server.Pop3Server", "DEBUG");
+			assertEquals(LogLevel.DEBUG, ParleyLoggerFinder.levelFor("us.bringardner.parley.pop3.server.Pop3Server"));
+			assertEquals(LogLevel.WARN, ParleyLoggerFinder.levelFor("us.bringardner.parley.pop3.server.Other"));
+		} finally {
+			System.clearProperty("parley.log.level.pop3.server.Pop3Server");
+		}
 	}
 }

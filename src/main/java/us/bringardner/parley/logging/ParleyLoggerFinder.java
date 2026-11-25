@@ -20,49 +20,41 @@ package us.bringardner.parley.logging;
 import java.util.ArrayList;
 import java.util.concurrent.ConcurrentHashMap;
 
-import us.bringardner.parley.core.BaseObject;
-import us.bringardner.parley.core.LogLevel;
 
 /**
  * The System.LoggerFinder that makes {@link ParleyLogger} the JVM's System.Logger. The JDK finds it
  * (META-INF/services) when it is on the application's class path or module path, through the system
  * class loader; a copy in a web application's WEB-INF/lib is not seen.
  * <p>
- * Only applications include parley-logging (fsh, parley-mail-admin's servers ...), never library code:
- * a provider takes over all System.Logger output in its JVM, and with two providers the first on the
- * class path wins.
+ * Only applications include parley-logging, never library code: a provider takes over all
+ * System.Logger output in its JVM, and with two providers the first on the class path wins.
  * <p>
- * Levels: no application has to set one. When no {@value BaseObject#PROPERTY_LOG_LEVEL} system
- * property covers a logger's name, the logger lets WARN and ERROR through ({@link #DEFAULT_LEVEL}).
+ * Levels: no application has to set one. A logger's level is the nearest {@value #PROPERTY_LOG_LEVEL}
+ * system property that covers its name ({@code parley.log.level.pop3.server.Pop3Server}, then
+ * {@code parley.log.level.pop3.server}, {@code parley.log.level.pop3}, then {@code parley.log.level}; a name
+ * under {@code us.bringardner.parley.} or {@code us.bringardner.} is looked up without that prefix, other names
+ * as they are, so {@code parley.log.level.javax.management} sets JMX's), and {@link #DEFAULT_LEVEL} (WARN)
+ * when none is set, so the JDK's and libraries' DEBUG and TRACE messages don't flood the log.
  * <ul>
- * <li>A logger named under {@code us.bringardner.} is Parley's: its messages come through BaseObject.
- * When a {@value BaseObject#PROPERTY_LOG_LEVEL} system property covers its name
- * ({@code parley.log.level.pop3.server.Pop3Server}, then {@code parley.log.level.pop3.server},
- * {@code parley.log.level.pop3}, then {@code parley.log.level}), BaseObject has already decided with
- * it and the logger lets everything through. When none does, the logger lets WARN and ERROR through.
- * The settings are looked at each time a message below WARN arrives, so one made after the logger
- * (a server that loads its properties file when it starts) counts.</li>
- * <li>Any other logger (the JDK's own, JMX's, HttpClient's ...) uses the nearest
- * {@value BaseObject#PROPERTY_LOG_LEVEL} system property for its name
- * ({@code parley.log.level.javax.management}, then {@code parley.log.level.javax}, then
- * {@code parley.log.level}), WARN when none is set, so they don't flood the log with their DEBUG
- * and TRACE messages. These loggers are made once per name; their settings are read then.</li>
+ * <li>A logger named under {@code us.bringardner.} is Parley's: its settings are looked at each time a message
+ * below WARN arrives, so one made after the logger (a server that loads its properties file when it starts)
+ * counts.</li>
+ * <li>Any other logger (the JDK's own, JMX's, HttpClient's ...) is made once per name; its settings are read then.</li>
  * </ul>
  * {@link ParleyLogger#setLevel(LogLevel)} on a logger wins over both.
- * <p>
- * The logger's level is the only one a System.Logger knows: a level an object was given with
- * BaseObject.setLogLevel, or a {@value BaseObject#PROPERTY_LOG_LEVEL} in an object's own
- * configuration, decides what BaseObject passes on, and the logger then decides again. To see a
- * Parley object's INFO or DEBUG messages, set a {@value BaseObject#PROPERTY_LOG_LEVEL} system
- * property that covers it.
  */
 public class ParleyLoggerFinder extends System.LoggerFinder {
 
-	/** The loggers named under this are Parley's: BaseObject decides when a level setting covers the name. */
+	/** The system property (and the start of the names) that set a logger's level, see the class description */
+	public static final String PROPERTY_LOG_LEVEL = "parley.log.level";
+
+	/** The loggers named under this are Parley's: their settings are looked at each time. */
 	public static final String PARLEY_PREFIX = "us.bringardner.";
 
+	private static final String PARLEY_PACKAGE = "us.bringardner.parley.";
+
 	/**
-	 * The level of a logger when no {@value BaseObject#PROPERTY_LOG_LEVEL} system property covers its name.
+	 * The level of a logger when no {@value #PROPERTY_LOG_LEVEL} system property covers its name.
 	 * @since 2.0.0
 	 */
 	public static final LogLevel DEFAULT_LEVEL = LogLevel.WARN;
@@ -88,28 +80,43 @@ public class ParleyLoggerFinder extends System.LoggerFinder {
 
 	/**
 	 * @param name a logger's name
-	 * @return the level a logger of that name lets through now: for a Parley logger, DEBUG (everything)
-	 *         when a {@value BaseObject#PROPERTY_LOG_LEVEL} system property covers its name; for any
-	 *         other, the nearest such property's level; {@link #DEFAULT_LEVEL} when none is set
+	 * @return the level a logger of that name lets through now: the nearest {@value #PROPERTY_LOG_LEVEL}
+	 *         system property's level; {@link #DEFAULT_LEVEL} when none is set
 	 */
 	public static LogLevel levelFor(String name) {
-		String v = nearestSetting(settingKeys(name));
-		if( name != null && name.startsWith(PARLEY_PREFIX) ) {
-			return v == null ? DEFAULT_LEVEL : LogLevel.DEBUG;
+		return LogLevel.parse(nearestSetting(settingKeys(name)), DEFAULT_LEVEL);
+	}
+
+	/**
+	 * @param loggerName a logger's name (usually a class name), or null
+	 * @return the name its level settings are looked up by: without {@code us.bringardner.parley.} (or
+	 *         {@code us.bringardner.}), so {@code parley.log.level.pop3} sets every POP3 logger; other names as
+	 *         they are; "" for none
+	 */
+	static String levelName(String loggerName) {
+		if( loggerName == null ) {
+			return "";
 		}
-		return LogLevel.parse(v, DEFAULT_LEVEL);
+		String n = loggerName.trim();
+		if( n.startsWith(PARLEY_PACKAGE) ) {
+			return n.substring(PARLEY_PACKAGE.length());
+		}
+		if( n.startsWith(PARLEY_PREFIX) ) {
+			return n.substring(PARLEY_PREFIX.length());
+		}
+		return n;
 	}
 
 	/** The system properties that can set the level of a logger, the nearest first, parley.log.level last. */
 	private static String[] settingKeys(String name) {
 		ArrayList<String> ret = new ArrayList<>();
-		String n = BaseObject.levelName(name);
+		String n = levelName(name);
 		while( !n.isEmpty() ) {
-			ret.add(BaseObject.PROPERTY_LOG_LEVEL + "." + n);
+			ret.add(PROPERTY_LOG_LEVEL + "." + n);
 			int dot = n.lastIndexOf('.');
 			n = dot < 0 ? "" : n.substring(0, dot);
 		}
-		ret.add(BaseObject.PROPERTY_LOG_LEVEL);
+		ret.add(PROPERTY_LOG_LEVEL);
 		return ret.toArray(new String[0]);
 	}
 
@@ -125,9 +132,8 @@ public class ParleyLoggerFinder extends System.LoggerFinder {
 	}
 
 	/**
-	 * A Parley logger (named under {@value #PARLEY_PREFIX}): everything goes through when a
-	 * {@value BaseObject#PROPERTY_LOG_LEVEL} system property covers its name (BaseObject has decided
-	 * with it), WARN and ERROR when none does. setLevel wins over both.
+	 * A Parley logger (named under {@value #PARLEY_PREFIX}): its level is the nearest {@value #PROPERTY_LOG_LEVEL}
+	 * system property's, looked at each time, and {@link #DEFAULT_LEVEL} when none is set. setLevel wins.
 	 */
 	private static final class ParleyNameLogger extends ParleyLogger {
 		private final String[] keys;
@@ -148,7 +154,7 @@ public class ParleyLoggerFinder extends System.LoggerFinder {
 
 		@Override
 		public LogLevel getLevel() {
-			return levelSet || nearestSetting(keys) != null ? super.getLevel() : DEFAULT_LEVEL;
+			return levelSet ? super.getLevel() : levelFor(keys);
 		}
 
 		@Override
@@ -157,7 +163,11 @@ public class ParleyLoggerFinder extends System.LoggerFinder {
 				return super.isLoggable(target);
 			}
 			//  WARN and ERROR always; the settings are only looked at for the rest
-			return DEFAULT_LEVEL.allows(LogLevel.of(target)) || (nearestSetting(keys) != null && super.isLoggable(target));
+			return DEFAULT_LEVEL.allows(LogLevel.of(target)) || levelFor(keys).allows(LogLevel.of(target));
+		}
+
+		private static LogLevel levelFor(String[] keys) {
+			return LogLevel.parse(nearestSetting(keys), DEFAULT_LEVEL);
 		}
 	}
 }

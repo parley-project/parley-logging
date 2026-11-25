@@ -23,7 +23,7 @@ import org.openjdk.jmh.annotations.Scope;
 import org.openjdk.jmh.annotations.State;
 
 /**
- * {@link LoggerBenchmark}'s benchmarks for a Parley object logging through BaseObject and the JDK's
+ * {@link LoggerBenchmark}'s benchmarks for an application logging through the JDK's
  * System.Logger with Log4j 2 (its log4j-jpl bridge) behind it. It is a class of its own because its JVMs
  * need their own System.LoggerFinder (see {@link LoggerFixture}).
  */
@@ -31,7 +31,7 @@ import org.openjdk.jmh.annotations.State;
 @State(Scope.Benchmark)
 public class ViaLog4jBenchmark extends AbstractLoggerBenchmark {
 
-	@Param({LoggerFixture.BASE_OBJECT_LOG4J})
+	@Param({LoggerFixture.SYSTEM_LOGGER_LOG4J})
 	public String loggerType;
 
 	@Override
