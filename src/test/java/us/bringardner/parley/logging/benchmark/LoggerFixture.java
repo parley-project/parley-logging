@@ -148,7 +148,6 @@ final class LoggerFixture implements AutoCloseable {
 			case BASE_OBJECT:
 				setParleyProperties(file, batched);
 				System.setProperty(BaseObject.PROPERTY_LOG_LEVEL, "INFO");
-				BaseObject.refreshLogLevels();
 				logger = new BaseObjectLogger(new LogHelper(LOGGER_NAME));
 				finder = FINDER_CLASS_PARLEY;
 				break;
@@ -170,7 +169,6 @@ final class LoggerFixture implements AutoCloseable {
 			case BASE_OBJECT_DEFAULT:
 				setParleyProperties(file, batched);
 				System.clearProperty(BaseObject.PROPERTY_LOG_LEVEL);
-				BaseObject.refreshLogLevels();
 				logger = new BaseObjectLogger(new LogHelper(LOGGER_NAME));
 				infoExpected = false;
 				finder = FINDER_CLASS_PARLEY;
@@ -209,7 +207,6 @@ final class LoggerFixture implements AutoCloseable {
 	/** A Parley object with parley.log.level=INFO: BaseObject holds DEBUG back, and what it passes goes to System.Logger. */
 	private static BenchLogger baseObjectAtInfo() {
 		System.setProperty(BaseObject.PROPERTY_LOG_LEVEL, "INFO");
-		BaseObject.refreshLogLevels();
 		return new BaseObjectLogger(new LogHelper(LOGGER_NAME));
 	}
 
