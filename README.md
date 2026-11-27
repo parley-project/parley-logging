@@ -48,8 +48,7 @@ is used as it is (`parley.log.level.javax.management`, then `parley.log.level.ja
   starts) counts.
 - Any other logger (the JDK's, JMX's, HttpClient's) is made once per name and reads its settings then.
 
-`ParleyLogger.setLevel` on a logger wins over both, and `setLevel(null)` takes it away again (the logger
-uses its configured level, as in java.util.logging, Logback and Log4j). A level is strict, as in Log4j:
+Levels come only from these settings: a logger has no `setLevel`. A level is strict, as in Log4j:
 `NONE` (or `OFF`) lets nothing through, not even `ERROR`.
 
 The logger's level is the only one a `System.Logger` knows. To see a Parley object's INFO or DEBUG

@@ -20,8 +20,7 @@ package us.bringardner.parley.logging;
 import java.util.Locale;
 
 /**
- * The levels Parley logs at, least to most detail. A logger's level (set with {@link ParleyLogger#setLevel(LogLevel)}
- * or by the {@value ParleyLoggerFinder#PROPERTY_LOG_LEVEL} settings) lets through messages at that level and the
+ * The levels Parley logs at, least to most detail. A logger's level (set by the {@value ParleyLoggerFinder#PROPERTY_LOG_LEVEL} settings) lets through messages at that level and the
  * levels before it: WARN lets ERROR and WARN through. NONE lets nothing through.
  * <p>
  * Messages are written through the JDK's {@link System.Logger}; {@link #toSystemLevel()} and

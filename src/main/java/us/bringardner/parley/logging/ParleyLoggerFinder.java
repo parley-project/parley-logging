@@ -41,7 +41,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * counts.</li>
  * <li>Any other logger (the JDK's own, JMX's, HttpClient's ...) is made once per name; its settings are read then.</li>
  * </ul>
- * {@link ParleyLogger#setLevel(LogLevel)} on a logger wins over both, and {@code setLevel(null)} takes it away.
+ * Levels come only from these settings; a logger has no setLevel.
  * A level is strict, as in Log4j: NONE (OFF) lets nothing through, not even ERROR.
  */
 public class ParleyLoggerFinder extends System.LoggerFinder {
@@ -77,6 +77,18 @@ public class ParleyLoggerFinder extends System.LoggerFinder {
 			}
 		}
 		return ret;
+	}
+
+	/**
+	 * @param loggerName a logger's name (usually a class name)
+	 * @return the system property that sets the level of the loggers of that name, for example
+	 *         {@code parley.log.level.pop3.server.Pop3Server} for {@code us.bringardner.parley.pop3.server.Pop3Server};
+	 *         a test sets and clears it to change a level
+	 * @since 2.0.0
+	 */
+	public static String levelProperty(String loggerName) {
+		String n = levelName(loggerName);
+		return n.isEmpty() ? PROPERTY_LOG_LEVEL : PROPERTY_LOG_LEVEL + "." + n;
 	}
 
 	/**
@@ -134,11 +146,10 @@ public class ParleyLoggerFinder extends System.LoggerFinder {
 
 	/**
 	 * A Parley logger (named under {@value #PARLEY_PREFIX}): its level is the nearest {@value #PROPERTY_LOG_LEVEL}
-	 * system property's, looked at each time, and {@link #DEFAULT_LEVEL} when none is set. setLevel wins until setLevel(null).
+	 * system property's, looked at each time, and {@link #DEFAULT_LEVEL} when none is set.
 	 */
 	private static final class ParleyNameLogger extends ParleyLogger {
 		private final String[] keys;
-		private volatile boolean levelSet;
 
 		ParleyNameLogger(String name, String[] keys) {
 			super(name, LogLevel.DEBUG);
@@ -146,21 +157,12 @@ public class ParleyLoggerFinder extends System.LoggerFinder {
 		}
 
 		@Override
-		public void setLevel(LogLevel level) {
-			super.setLevel(level);
-			levelSet = level != null;
-		}
-
-		@Override
 		public LogLevel getLevel() {
-			return levelSet ? super.getLevel() : levelFor(keys);
+			return levelFor(keys);
 		}
 
 		@Override
 		public boolean isLoggable(Level target) {
-			if( levelSet ) {
-				return super.isLoggable(target);
-			}
 			return levelFor(keys).allows(LogLevel.of(target));
 		}
 

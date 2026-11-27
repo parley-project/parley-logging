@@ -57,7 +57,10 @@ public class TestParleyLogger {
 		assertFalse(o.contains("an error"));
 
 		out.reset();
-		logger.setLevel(LogLevel.WARN);
+		//  a logger made with WARN
+		logger = new ParleyLogger("test.parley.streams", LogLevel.WARN);
+		logger.setOut(new PrintStream(out, true));
+		logger.setErr(new PrintStream(err, true));
 		assertFalse(logger.isLoggable(System.Logger.Level.INFO));
 		assertTrue(logger.isLoggable(System.Logger.Level.WARNING));
 		logger.log(System.Logger.Level.INFO, "hidden");
@@ -66,11 +69,8 @@ public class TestParleyLogger {
 		});
 		assertEquals("", out.toString());
 
-		logger.setLevel(LogLevel.NONE);
-		assertFalse(logger.isLoggable(System.Logger.Level.ERROR), "NONE turns logging off");
-		//  null takes the override away: the level the logger was made with is back
-		logger.setLevel(null);
-		assertEquals(LogLevel.DEBUG, logger.getLevel());
+		assertFalse(new ParleyLogger("none", LogLevel.NONE).isLoggable(System.Logger.Level.ERROR), "NONE turns logging off");
+		assertEquals(LogLevel.NONE, new ParleyLogger("null", null).getLevel(), "A null level is NONE");
 	}
 
 	@Test
@@ -157,26 +157,6 @@ public class TestParleyLogger {
 	}
 
 	@Test
-	public void testSetLevelOnAParleyLoggerWins() {
-		String name = "us.bringardner.parley.test.warn.SetLevel";
-		ParleyLogger logger = (ParleyLogger) System.getLogger(name);
-		try {
-			logger.setLevel(LogLevel.INFO);
-			assertEquals(LogLevel.INFO, logger.getLevel());
-			assertTrue(logger.isLoggable(System.Logger.Level.INFO));
-			assertFalse(logger.isLoggable(System.Logger.Level.DEBUG));
-
-			System.setProperty("parley.log.level", "DEBUG");
-			assertFalse(logger.isLoggable(System.Logger.Level.DEBUG), "setLevel wins over the settings");
-
-			logger.setLevel(LogLevel.NONE);
-			assertFalse(logger.isLoggable(System.Logger.Level.ERROR));
-		} finally {
-			System.clearProperty("parley.log.level");
-		}
-	}
-
-	@Test
 	public void testLevelForNames() {
 		String[] keys = { "parley.log.level", "parley.log.level.javax.management", "parley.log.level.pop3" };
 		try {
@@ -218,7 +198,7 @@ public class TestParleyLogger {
 			//  (with no setting the logger would hold DEBUG and INFO back)
 			System.setProperty("parley.log.level.test.ThroughSystemLogger", "DEBUG");
 			logger.log(System.Logger.Level.DEBUG, "debug from System.Logger");
-			parley.setLevel(LogLevel.INFO);
+			System.setProperty("parley.log.level.test.ThroughSystemLogger", "INFO");
 			logger.log(System.Logger.Level.DEBUG, "held back by the level");
 			logger.log(System.Logger.Level.INFO, () -> "lazy info");
 		} finally {

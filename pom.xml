@@ -66,6 +66,22 @@
 			<scope>test</scope>
 		</dependency>
 	</dependencies>
+	<build>
+		<plugins>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<!-- These tests are about the levels themselves: they start with no parley.log.level
+					     (the parent's tests default, ERROR, would be the setting every logger here reads). -->
+					<systemPropertyVariables>
+						<parley.log.level combine.self="override"></parley.log.level>
+					</systemPropertyVariables>
+				</configuration>
+			</plugin>
+		</plugins>
+	</build>
+
 	<profiles>
 		<!--
 		  Performance benchmarks (JMH): mvn -Pbenchmark test
