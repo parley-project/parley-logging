@@ -4,10 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.System.Logger.Level;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-import us.bringardner.parley.logging.LogLevel;
 import us.bringardner.parley.logging.ParleyLogger;
 import us.bringardner.parley.logging.ParleyLoggerFinder;
 
@@ -44,16 +45,16 @@ public class TestParleyLoggerLevels {
 	public void aSettingIsReadEachTimeAndTheNearestWins() {
 		System.setProperty(PROP, "ERROR");
 		ParleyLogger logger = parleyLogger(NAME);
-		assertEquals(LogLevel.ERROR, logger.getLevel());
+		assertEquals(System.Logger.Level.ERROR, logger.getLevel());
 		System.setProperty(ParleyLoggerFinder.levelProperty(NAME), "DEBUG");
-		assertEquals(LogLevel.DEBUG, logger.getLevel());
+		assertEquals(System.Logger.Level.DEBUG, logger.getLevel());
 		assertTrue(logger.isLoggable(System.Logger.Level.DEBUG));
 		System.setProperty(ParleyLoggerFinder.levelProperty(NAME), "WARN");
 		assertFalse(logger.isLoggable(System.Logger.Level.INFO));
 		//  the setting is gone: the one above it counts again
 		System.clearProperty(ParleyLoggerFinder.levelProperty(NAME));
 		System.setProperty(PROP, "INFO");
-		assertEquals(LogLevel.INFO, logger.getLevel());
+		assertEquals(System.Logger.Level.INFO, logger.getLevel());
 	}
 
 	@Test
@@ -63,5 +64,31 @@ public class TestParleyLoggerLevels {
 		System.setProperty(ParleyLoggerFinder.levelProperty(NAME), "NONE");
 		assertFalse(logger.isLoggable(System.Logger.Level.ERROR));
 		assertFalse(logger.isLoggable(System.Logger.Level.WARNING));
+	}
+
+	@Test
+	public void theNamesOtherFrameworksUseAreAccepted() {
+		Level d = Level.INFO;
+		assertEquals(Level.OFF, ParleyLoggerFinder.parseLevel("none", d));
+		assertEquals(Level.OFF, ParleyLoggerFinder.parseLevel("OFF", d));
+		assertEquals(Level.WARNING, ParleyLoggerFinder.parseLevel("warn", d));
+		assertEquals(Level.WARNING, ParleyLoggerFinder.parseLevel("WARNING", d));
+		assertEquals(Level.ERROR, ParleyLoggerFinder.parseLevel("severe", d));
+		assertEquals(Level.DEBUG, ParleyLoggerFinder.parseLevel("FINE", d));
+		assertEquals(Level.TRACE, ParleyLoggerFinder.parseLevel("finest", d));
+		assertEquals(Level.ALL, ParleyLoggerFinder.parseLevel("ALL", d));
+		assertEquals(d, ParleyLoggerFinder.parseLevel("", d));
+		assertEquals(d, ParleyLoggerFinder.parseLevel(null, d));
+	}
+
+	@Test
+	public void traceIsFinerThanDebug() {
+		ParleyLogger debug = new ParleyLogger("t", Level.DEBUG);
+		assertTrue(debug.isLoggable(Level.DEBUG));
+		assertFalse(debug.isLoggable(Level.TRACE));
+		ParleyLogger trace = new ParleyLogger("t", Level.TRACE);
+		assertTrue(trace.isLoggable(Level.TRACE));
+		assertTrue(new ParleyLogger("t", Level.ALL).isLoggable(Level.TRACE));
+		assertFalse(new ParleyLogger("t", Level.OFF).isLoggable(Level.ERROR));
 	}
 }

@@ -27,7 +27,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
-import us.bringardner.parley.logging.LogLevel;
 import us.bringardner.parley.logging.ParleyLoggerFinder;
 import us.bringardner.parley.logging.ParleyLogger;
 
@@ -140,7 +139,7 @@ final class LoggerFixture implements AutoCloseable {
 			switch (type) {
 			case PARLEY:
 				setParleyProperties(file, batched);
-				logger = new DirectLogger(new ParleyLogger(LOGGER_NAME, LogLevel.INFO));
+				logger = new DirectLogger(new ParleyLogger(LOGGER_NAME, System.Logger.Level.INFO));
 				break;
 			case SYSTEM_LOGGER:
 				setParleyProperties(file, batched);

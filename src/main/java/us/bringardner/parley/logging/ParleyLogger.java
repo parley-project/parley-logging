@@ -85,7 +85,7 @@ public class ParleyLogger implements System.Logger {
 	 * parsing text. The JSON fields have the Elastic Common Schema's names, in this order:
 	 * <ol>
 	 * <li>{@code @timestamp}: the time, as in the text form (2026-11-11T06:52:03.123-05:00).</li>
-	 * <li>{@code log.level}: ERROR, WARN, INFO or DEBUG.</li>
+	 * <li>{@code log.level}: ERROR, WARN, INFO, DEBUG or TRACE.</li>
 	 * <li>{@code message}: the message.</li>
 	 * <li>{@code ecs.version}: {@value #ECS_VERSION}.</li>
 	 * <li>{@code log.logger}: the logger's name.</li>
@@ -154,7 +154,7 @@ public class ParleyLogger implements System.Logger {
 
 
 	private final String name;
-	private final LogLevel level;
+	private final Level level;
 	private volatile PrintStream _out;
 	private volatile PrintStream _err;
 	/** True when entries are written as JSON ({@link #PROPERTY_LOG_FORMAT}) */
@@ -166,7 +166,7 @@ public class ParleyLogger implements System.Logger {
 	 * @param name the logger's name
 	 */
 	public ParleyLogger(String name) {
-		this(name, LogLevel.DEBUG);
+		this(name, Level.DEBUG);
 	}
 
 	/**
@@ -174,11 +174,12 @@ public class ParleyLogger implements System.Logger {
 	 * so the finder's loggers read it each time; this level is only for a logger that is made by code.
 	 *
 	 * @param name  the logger's name
-	 * @param level the level it lets through (null is NONE)
+	 * @param level the level it lets through: messages at that level and the levels with a higher severity;
+	 *              OFF (or null) lets nothing through
 	 */
-	public ParleyLogger(String name, LogLevel level) {
+	public ParleyLogger(String name, Level level) {
 		this.name = name == null ? "" : name;
-		this.level = level == null ? LogLevel.NONE : level;
+		this.level = level == null ? Level.OFF : level;
 		this.json = parseFormat(System.getProperty(PROPERTY_LOG_FORMAT));
 		String tmp = System.getProperty(PROPERTY_LOG_FILE);
 		if( tmp != null ) {
@@ -207,7 +208,7 @@ public class ParleyLogger implements System.Logger {
 	/**
 	 * @return the level this logger lets through
 	 */
-	public LogLevel getLevel() {
+	public Level getLevel() {
 		return level;
 	}
 
@@ -233,18 +234,43 @@ public class ParleyLogger implements System.Logger {
 		_err = err;
 	}
 
+	/**
+	 * @param level the level a logger lets through
+	 * @param message the level of a message
+	 * @return true if a logger at level lets a message at that level through (OFF lets nothing through)
+	 */
+	public static boolean allows(Level level, Level message) {
+		return level != Level.OFF && message != Level.OFF && message.getSeverity() >= level.getSeverity();
+	}
+
+	/** @return the name an entry shows for a level: ERROR, WARN, INFO, DEBUG or TRACE */
+	static String levelName(Level level) {
+		switch (level) {
+		case ERROR:
+			return "ERROR";
+		case WARNING:
+			return "WARN";
+		case INFO:
+			return "INFO";
+		case DEBUG:
+			return "DEBUG";
+		default:
+			return "TRACE";
+		}
+	}
+
 	@Override
 	public boolean isLoggable(Level target) {
-		return level.allows(LogLevel.of(target));
+		return allows(level, target);
 	}
 
 	@Override
 	public void log(Level target, ResourceBundle bundle, String msg, Throwable error) {
 		if( isLoggable(target) ) {
-			LogLevel l = LogLevel.of(target);
+			Level l = target;
 			String text = localize(bundle, msg);
 			if( error == null ) {
-				logMessage(l, text, l == LogLevel.ERROR ? getErr() : getOut());
+				logMessage(l, text, l == Level.ERROR ? getErr() : getOut());
 			} else {
 				logMessage(l, text, error, getErr());
 			}
@@ -254,7 +280,7 @@ public class ParleyLogger implements System.Logger {
 	@Override
 	public void log(Level target, ResourceBundle bundle, String format, Object... params) {
 		if( isLoggable(target) ) {
-			LogLevel l = LogLevel.of(target);
+			Level l = target;
 			String text = localize(bundle, format);
 			if( params != null && params.length > 0 ) {
 				try {
@@ -263,7 +289,7 @@ public class ParleyLogger implements System.Logger {
 					//  Not a valid pattern: the text as it is
 				}
 			}
-			logMessage(l, text, l == LogLevel.ERROR ? getErr() : getOut());
+			logMessage(l, text, l == Level.ERROR ? getErr() : getOut());
 		}
 	}
 
@@ -644,11 +670,11 @@ public class ParleyLogger implements System.Logger {
 		}
 	}
 
-	protected void logMessage(LogLevel level, String msg, PrintStream out) {
+	protected void logMessage(Level level, String msg, PrintStream out) {
 		out.println(json ? formatJson(level, msg, null) : formatMessage(level, msg));
 	}
 
-	private void logMessage(LogLevel level, String msg, Throwable error, PrintStream out) {
+	private void logMessage(Level level, String msg, Throwable error, PrintStream out) {
 		if( json ) {
 			//  The stack trace is inside the entry: one line, one print
 			out.println(formatJson(level, msg, error));
@@ -668,9 +694,9 @@ public class ParleyLogger implements System.Logger {
 		}
 	}
 
-	private String formatMessage(LogLevel level, String msg) {
+	private String formatMessage(Level level, String msg) {
 		String thread = Thread.currentThread().getName();
-		String lvl = level.toString();
+		String lvl = levelName(level);
 		StringBuilder ret = new StringBuilder(40 + thread.length() + lvl.length() + name.length() + (msg == null ? 4 : msg.length()));
 		appendTimestamp(ret, System.currentTimeMillis());
 		return ret.append(" [").append(thread).append("] ").append(lvl).append(' ').append(name).append(" - ").append(msg).toString();
@@ -681,7 +707,7 @@ public class ParleyLogger implements System.Logger {
 	 *
 	 * @param error the entry's exception, or null
 	 */
-	private String formatJson(LogLevel level, String msg, Throwable error) {
+	private String formatJson(Level level, String msg, Throwable error) {
 		String thread = Thread.currentThread().getName();
 		String text = String.valueOf(msg);
 		//  The ID of the work this thread is doing. A caller may have put it in front of the message: "[id] message"
@@ -693,7 +719,7 @@ public class ParleyLogger implements System.Logger {
 		StringBuilder ret = new StringBuilder(160 + thread.length() + name.length() + text.length());
 		ret.append("{\"@timestamp\":\"");
 		appendTimestamp(ret, System.currentTimeMillis());
-		ret.append("\",\"log.level\":\"").append(level.toString()).append('"');
+		ret.append("\",\"log.level\":\"").append(levelName(level)).append('"');
 		appendJsonField(ret, "message", text);
 		appendJsonField(ret, "ecs.version", ECS_VERSION);
 		appendJsonField(ret, "log.logger", name);

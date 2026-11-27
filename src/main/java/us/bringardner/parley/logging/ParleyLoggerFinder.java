@@ -17,7 +17,9 @@
  */
 package us.bringardner.parley.logging;
 
+import java.lang.System.Logger.Level;
 import java.util.ArrayList;
+import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
 
 
@@ -58,7 +60,7 @@ public class ParleyLoggerFinder extends System.LoggerFinder {
 	 * The level of a logger when no {@value #PROPERTY_LOG_LEVEL} system property covers its name.
 	 * @since 2.0.0
 	 */
-	public static final LogLevel DEFAULT_LEVEL = LogLevel.WARN;
+	public static final Level DEFAULT_LEVEL = Level.WARNING;
 
 	private final ConcurrentHashMap<String, ParleyLogger> loggers = new ConcurrentHashMap<>();
 
@@ -92,12 +94,50 @@ public class ParleyLoggerFinder extends System.LoggerFinder {
 	}
 
 	/**
+	 * Convert a setting's value to a level (not case sensitive): the System.Logger.Level names (ALL, TRACE,
+	 * DEBUG, INFO, WARNING, ERROR, OFF) and the names other logging frameworks use: NONE, WARN, SEVERE, FATAL,
+	 * FINE (DEBUG), FINER and FINEST (TRACE).
+	 *
+	 * @param value        the value, or null
+	 * @param defaultLevel returned when value is null, empty or invalid (an invalid value is reported to System.err)
+	 * @return the level
+	 */
+	public static Level parseLevel(String value, Level defaultLevel) {
+		if( value == null || value.trim().isEmpty() ) {
+			return defaultLevel;
+		}
+		String tmp = value.trim().toUpperCase(Locale.ROOT);
+		switch (tmp) {
+		case "NONE":
+			return Level.OFF;
+		case "WARN":
+			return Level.WARNING;
+		case "SEVERE":
+		case "FATAL":
+			return Level.ERROR;
+		case "FINE":
+			return Level.DEBUG;
+		case "FINER":
+		case "FINEST":
+			return Level.TRACE;
+		default:
+			try {
+				return Level.valueOf(tmp);
+			} catch (IllegalArgumentException e) {
+				//  Not logged: the level is being worked out for a logger
+				System.err.println("Invalid log level (" + value + "). Using " + defaultLevel);
+				return defaultLevel;
+			}
+		}
+	}
+
+	/**
 	 * @param name a logger's name
 	 * @return the level a logger of that name lets through now: the nearest {@value #PROPERTY_LOG_LEVEL}
 	 *         system property's level; {@link #DEFAULT_LEVEL} when none is set
 	 */
-	public static LogLevel levelFor(String name) {
-		return LogLevel.parse(nearestSetting(settingKeys(name)), DEFAULT_LEVEL);
+	public static Level levelFor(String name) {
+		return parseLevel(nearestSetting(settingKeys(name)), DEFAULT_LEVEL);
 	}
 
 	/**
@@ -152,22 +192,22 @@ public class ParleyLoggerFinder extends System.LoggerFinder {
 		private final String[] keys;
 
 		ParleyNameLogger(String name, String[] keys) {
-			super(name, LogLevel.DEBUG);
+			super(name, Level.DEBUG);
 			this.keys = keys;
 		}
 
 		@Override
-		public LogLevel getLevel() {
+		public Level getLevel() {
 			return levelFor(keys);
 		}
 
 		@Override
 		public boolean isLoggable(Level target) {
-			return levelFor(keys).allows(LogLevel.of(target));
+			return allows(levelFor(keys), target);
 		}
 
-		private static LogLevel levelFor(String[] keys) {
-			return LogLevel.parse(nearestSetting(keys), DEFAULT_LEVEL);
+		private static Level levelFor(String[] keys) {
+			return parseLevel(nearestSetting(keys), DEFAULT_LEVEL);
 		}
 	}
 }

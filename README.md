@@ -49,7 +49,9 @@ is used as it is (`parley.log.level.javax.management`, then `parley.log.level.ja
 - Any other logger (the JDK's, JMX's, HttpClient's) is made once per name and reads its settings then.
 
 Levels come only from these settings: a logger has no `setLevel`. A level is strict, as in Log4j:
-`NONE` (or `OFF`) lets nothing through, not even `ERROR`.
+`OFF` (or `NONE`) lets nothing through, not even `ERROR`. The values are the `System.Logger.Level` names
+(`ALL`, `TRACE`, `DEBUG`, `INFO`, `WARNING`, `ERROR`, `OFF`); `NONE`, `WARN`, `SEVERE`, `FATAL`, `FINE`,
+`FINER` and `FINEST` are accepted too. `TRACE` is finer than `DEBUG`.
 
 The logger's level is the only one a `System.Logger` knows. To see a Parley object's INFO or DEBUG
 messages when it logs through `System.Logger`, set a `parley.log.level` system property that covers
@@ -97,7 +99,7 @@ systems' in the same store:
 | Field | Value |
 |---|---|
 | `@timestamp` | The time, as in the text form: local time with its offset from UTC. |
-| `log.level` | `ERROR`, `WARN`, `INFO` or `DEBUG`. |
+| `log.level` | `ERROR`, `WARN`, `INFO`, `DEBUG` or `TRACE`. |
 | `message` | The message. |
 | `ecs.version` | The version of the schema the names are from. |
 | `log.logger` | The logger's name (for a Parley object, its class). |
@@ -187,3 +189,14 @@ Differences under a nanosecond (the debug benchmarks) are within noise unless th
 ## License
 
 Apache License 2.0.
+
+## Tests
+
+parley-logging's test jar (`type` `test-jar`, test scope) holds `TestLogLevels`, for the tests of
+modules that log through ParleyLogger. `TestLogLevels.set(loggerName, level)` sets the level setting
+for a logger name and returns a `Scope` that puts it back when closed. Register `TestLogLevels` as a JUnit
+extension (`META-INF/services/org.junit.jupiter.api.extension.Extension` with
+`junit.jupiter.extensions.autodetection.enabled=true`, or `@ExtendWith`) and whatever a test did not
+close goes back after the test. Levels are system properties, so they are shared by the JVM: the helper keeps
+a count per setting and puts the original back only when the last test that changed it is done, so tests that
+run in parallel do not undo each other.

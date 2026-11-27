@@ -68,6 +68,28 @@
 	</dependencies>
 	<build>
 		<plugins>
+			<!-- The test helper other modules' tests use (TestLogLevels): only that package goes in the test jar -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-jar-plugin</artifactId>
+				<executions>
+					<execution>
+						<goals>
+							<goal>test-jar</goal>
+						</goals>
+						<configuration>
+							<includes>
+								<include>us/bringardner/parley/logging/testing/**</include>
+							</includes>
+							<archive>
+								<manifestEntries>
+									<Automatic-Module-Name>us.bringardner.parley.logging.testing</Automatic-Module-Name>
+								</manifestEntries>
+							</archive>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-surefire-plugin</artifactId>

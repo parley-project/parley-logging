@@ -39,7 +39,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import us.bringardner.parley.logging.LogContext;
-import us.bringardner.parley.logging.LogLevel;
 import us.bringardner.parley.logging.ParleyLogger;
 
 /**
@@ -57,7 +56,7 @@ public class TestParleyLoggerJson {
 			if( format != null ) {
 				System.setProperty(FORMAT, format);
 			}
-			ret = new ParleyLogger(name, LogLevel.DEBUG);
+			ret = new ParleyLogger(name, System.Logger.Level.DEBUG);
 		} finally {
 			System.clearProperty(FORMAT);
 		}
@@ -150,7 +149,7 @@ public class TestParleyLoggerJson {
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
 		ParleyLogger logger = logger("test.json.Fields", "json", out);
 		logger.log(System.Logger.Level.INFO, "Listening on port 110");
-		logger.log(System.Logger.Level.TRACE, "trace is debug");
+		logger.log(System.Logger.Level.DEBUG, "trace is debug");
 		logger.log(System.Logger.Level.WARNING, "queue at {0} of {1}", 9, 10);
 
 		String[] lines = lines(out);
@@ -322,7 +321,7 @@ public class TestParleyLoggerJson {
 		System.setProperty(ParleyLogger.PROPERTY_LOG_FILE, file.getAbsolutePath());
 		System.setProperty(FORMAT, "json");
 		try {
-			ParleyLogger logger = new ParleyLogger("test.json.File", LogLevel.INFO);
+			ParleyLogger logger = new ParleyLogger("test.json.File", System.Logger.Level.INFO);
 			logger.log(System.Logger.Level.INFO, "first");
 			logger.log(System.Logger.Level.DEBUG, "held back");
 			logger.log(System.Logger.Level.ERROR, "second", new IOException("to the same file"));
