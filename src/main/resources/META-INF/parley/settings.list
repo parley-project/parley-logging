@@ -1,8 +1,12 @@
 # The settings parley-logging reads (format: parley-net's KnownSettings), all system properties.
-# parley.log.level (BaseObject's) also sets the level of loggers outside us.bringardner here.
 
 parley.log.file
 parley.log.fileCount
 parley.log.fileMaxSize
 parley.log.flushInterval
 parley.log.format
+
+# The level: parley.log.level for all loggers, parley.log.level.<name> for the loggers under a name
+# (a name is a class name without us.bringardner.parley., or any prefix of it)
+parley.log.level
+parley.log.level.**
