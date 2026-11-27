@@ -200,3 +200,7 @@ extension (`META-INF/services/org.junit.jupiter.api.extension.Extension` with
 close goes back after the test. Levels are system properties, so they are shared by the JVM: the helper keeps
 a count per setting and puts the original back only when the last test that changed it is done, so tests that
 run in parallel do not undo each other.
+
+`QuietErr` (same jar) keeps what a test expects on `System.err` out of the output (a server that refuses to
+start writes its problems there as well as in the log): `try (QuietErr quiet = new QuietErr()) { ... }`;
+`quiet.text()` is what was written.

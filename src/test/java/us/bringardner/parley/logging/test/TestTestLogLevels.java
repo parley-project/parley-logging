@@ -51,4 +51,14 @@ public class TestTestLogLevels {
 		assertNull(System.getProperty(KEY));
 		assertNull(System.getProperty(ParleyLoggerFinder.levelProperty("us.bringardner.parley.testing.Other")));
 	}
+
+	@Test
+	public void quietErrKeepsWhatIsWrittenAndPutsSystemErrBack() {
+		java.io.PrintStream before = System.err;
+		try (us.bringardner.parley.logging.testing.QuietErr quiet = new us.bringardner.parley.logging.testing.QuietErr()) {
+			System.err.println("expected problem");
+			assertEquals("expected problem"+System.lineSeparator(), quiet.text());
+		}
+		org.junit.jupiter.api.Assertions.assertSame(before, System.err);
+	}
 }
