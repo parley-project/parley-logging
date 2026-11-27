@@ -204,3 +204,8 @@ run in parallel do not undo each other.
 `QuietErr` (same jar) keeps what a test expects on `System.err` out of the output (a server that refuses to
 start writes its problems there as well as in the log): `try (QuietErr quiet = new QuietErr()) { ... }`;
 `quiet.text()` is what was written.
+
+For a test whose whole point is an error case, put `@ErrorsExpected` (same jar) on the method or class: nothing is
+logged and nothing reaches `System.err` while it runs, and both are put back after it. No registration is needed.
+A test that turns a level on on purpose, to run the code that logs at it, can add `stdout = true` (`@ErrorsExpected(stdout = true)`)
+to keep `System.out`, where ParleyLogger writes, quiet as well.

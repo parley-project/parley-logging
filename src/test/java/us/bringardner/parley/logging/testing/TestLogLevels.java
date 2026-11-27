@@ -47,6 +47,18 @@ public class TestLogLevels implements AfterEachCallback {
 	 * @return the scope to close when the test is done with the level
 	 */
 	public static Scope set(String loggerName, Level level) {
+		return set(loggerName, level, true);
+	}
+
+	/**
+	 * Like {@link #set(String, Level)}, but {@link #closeAll()} (so the extension, after each test) leaves it
+	 * open: for a level that has to last longer than one test, such as a whole class. The caller closes it.
+	 */
+	public static Scope setUntilClosed(String loggerName, Level level) {
+		return set(loggerName, level, false);
+	}
+
+	private static Scope set(String loggerName, Level level, boolean tracked) {
 		String key = ParleyLoggerFinder.levelProperty(loggerName);
 		synchronized (settings) {
 			Setting s = settings.get(key);
@@ -77,10 +89,14 @@ public class TestLogLevels implements AfterEachCallback {
 						}
 					}
 				}
-				mine.get().remove(this);
+				if( tracked ) {
+					mine.get().remove(this);
+				}
 			}
 		};
-		mine.get().add(ret);
+		if( tracked ) {
+			mine.get().add(ret);
+		}
 		return ret;
 	}
 
