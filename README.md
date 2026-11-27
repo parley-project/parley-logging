@@ -44,11 +44,13 @@ is used as it is (`parley.log.level.javax.management`, then `parley.log.level.ja
 `parley.log.level`), so the JDK's and libraries' DEBUG and TRACE messages don't flood the log.
 
 - A logger named under `us.bringardner.` is Parley's: its settings are looked at each time a message
-  below `WARN` arrives, so one made after the logger (a server that loads its properties file when it
+  arrives, so one made after the logger (a server that loads its properties file when it
   starts) counts.
 - Any other logger (the JDK's, JMX's, HttpClient's) is made once per name and reads its settings then.
 
-`ParleyLogger.setLevel` on a logger wins over both.
+`ParleyLogger.setLevel` on a logger wins over both, and `setLevel(null)` takes it away again (the logger
+uses its configured level, as in java.util.logging, Logback and Log4j). A level is strict, as in Log4j:
+`NONE` (or `OFF`) lets nothing through, not even `ERROR`.
 
 The logger's level is the only one a `System.Logger` knows. To see a Parley object's INFO or DEBUG
 messages when it logs through `System.Logger`, set a `parley.log.level` system property that covers

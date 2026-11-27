@@ -66,9 +66,11 @@ public class TestParleyLogger {
 		});
 		assertEquals("", out.toString());
 
+		logger.setLevel(LogLevel.NONE);
+		assertFalse(logger.isLoggable(System.Logger.Level.ERROR), "NONE turns logging off");
+		//  null takes the override away: the level the logger was made with is back
 		logger.setLevel(null);
-		assertEquals(LogLevel.NONE, logger.getLevel(), "A null level turns logging off");
-		assertFalse(logger.isLoggable(System.Logger.Level.ERROR));
+		assertEquals(LogLevel.DEBUG, logger.getLevel());
 	}
 
 	@Test

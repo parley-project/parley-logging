@@ -37,11 +37,12 @@ import java.util.concurrent.ConcurrentHashMap;
  * when none is set, so the JDK's and libraries' DEBUG and TRACE messages don't flood the log.
  * <ul>
  * <li>A logger named under {@code us.bringardner.} is Parley's: its settings are looked at each time a message
- * below WARN arrives, so one made after the logger (a server that loads its properties file when it starts)
+ * arrives, so one made after the logger (a server that loads its properties file when it starts)
  * counts.</li>
  * <li>Any other logger (the JDK's own, JMX's, HttpClient's ...) is made once per name; its settings are read then.</li>
  * </ul>
- * {@link ParleyLogger#setLevel(LogLevel)} on a logger wins over both.
+ * {@link ParleyLogger#setLevel(LogLevel)} on a logger wins over both, and {@code setLevel(null)} takes it away.
+ * A level is strict, as in Log4j: NONE (OFF) lets nothing through, not even ERROR.
  */
 public class ParleyLoggerFinder extends System.LoggerFinder {
 
@@ -133,7 +134,7 @@ public class ParleyLoggerFinder extends System.LoggerFinder {
 
 	/**
 	 * A Parley logger (named under {@value #PARLEY_PREFIX}): its level is the nearest {@value #PROPERTY_LOG_LEVEL}
-	 * system property's, looked at each time, and {@link #DEFAULT_LEVEL} when none is set. setLevel wins.
+	 * system property's, looked at each time, and {@link #DEFAULT_LEVEL} when none is set. setLevel wins until setLevel(null).
 	 */
 	private static final class ParleyNameLogger extends ParleyLogger {
 		private final String[] keys;
@@ -142,14 +143,12 @@ public class ParleyLoggerFinder extends System.LoggerFinder {
 		ParleyNameLogger(String name, String[] keys) {
 			super(name, LogLevel.DEBUG);
 			this.keys = keys;
-			//  (the constructor's own setLevel is not someone setting a level)
-			this.levelSet = false;
 		}
 
 		@Override
 		public void setLevel(LogLevel level) {
 			super.setLevel(level);
-			levelSet = true;
+			levelSet = level != null;
 		}
 
 		@Override
@@ -162,8 +161,7 @@ public class ParleyLoggerFinder extends System.LoggerFinder {
 			if( levelSet ) {
 				return super.isLoggable(target);
 			}
-			//  WARN and ERROR always; the settings are only looked at for the rest
-			return DEFAULT_LEVEL.allows(LogLevel.of(target)) || levelFor(keys).allows(LogLevel.of(target));
+			return levelFor(keys).allows(LogLevel.of(target));
 		}
 
 		private static LogLevel levelFor(String[] keys) {

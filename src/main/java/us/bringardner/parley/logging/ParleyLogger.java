@@ -154,6 +154,8 @@ public class ParleyLogger implements System.Logger {
 
 
 	private final String name;
+	/** The level the logger was made with: what setLevel(null) goes back to */
+	private final LogLevel configuredLevel;
 	private volatile LogLevel level;
 	private volatile PrintStream _out;
 	private volatile PrintStream _err;
@@ -171,11 +173,12 @@ public class ParleyLogger implements System.Logger {
 
 	/**
 	 * @param name  the logger's name
-	 * @param level the level it lets through (null is NONE)
+	 * @param level the level it lets through (null is NONE); setLevel(null) goes back to it
 	 */
 	public ParleyLogger(String name, LogLevel level) {
 		this.name = name == null ? "" : name;
-		setLevel(level);
+		this.configuredLevel = level == null ? LogLevel.NONE : level;
+		this.level = configuredLevel;
 		this.json = parseFormat(System.getProperty(PROPERTY_LOG_FORMAT));
 		String tmp = System.getProperty(PROPERTY_LOG_FILE);
 		if( tmp != null ) {
@@ -202,10 +205,11 @@ public class ParleyLogger implements System.Logger {
 	}
 
 	/**
-	 * @param level the level this logger lets through (null is NONE)
+	 * @param level the level this logger lets through, NONE for nothing; null takes the override away, so the
+	 *              logger goes back to the level it was configured with, as in java.util.logging, Logback and Log4j
 	 */
 	public void setLevel(LogLevel level) {
-		this.level = level == null ? LogLevel.NONE : level;
+		this.level = level == null ? configuredLevel : level;
 	}
 
 	/**
