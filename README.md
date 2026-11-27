@@ -209,3 +209,6 @@ For a test whose whole point is an error case, put `@ErrorsExpected` (same jar) 
 logged and nothing reaches `System.err` while it runs, and both are put back after it. No registration is needed.
 A test that turns a level on on purpose, to run the code that logs at it, can add `stdout = true` (`@ErrorsExpected(stdout = true)`)
 to keep `System.out`, where ParleyLogger writes, quiet as well.
+
+`LogCapture` (same jar) collects what is logged while a test runs, for a test that checks a log line: `try (LogCapture c = new LogCapture()) { ... c.first("text") }`
+gives "LEVEL message". It takes `System.out` (where ParleyLogger writes) and lets INFO through while it is open.
