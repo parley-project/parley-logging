@@ -90,9 +90,6 @@ public class ParleyLogger implements System.Logger {
 	 * <li>{@code ecs.version}: {@value #ECS_VERSION}.</li>
 	 * <li>{@code log.logger}: the logger's name.</li>
 	 * <li>{@code process.thread.name}: the thread that logged.</li>
-	 * <li>{@code labels.context}: the ID of the work the thread is doing ({@link LogContext}: a
-	 *     server's session, a queued message), when it has one. A message that starts with that ID in
-	 *     brackets ("[Pop3Server-4127] ...") has it taken out of the text.</li>
 	 * <li>{@code error.type}, {@code error.message} and {@code error.stack_trace}: an exception's class,
 	 *     message (when it has one) and stack trace, when the entry has an exception.</li>
 	 * </ol>
@@ -710,12 +707,6 @@ public class ParleyLogger implements System.Logger {
 	private String formatJson(Level level, String msg, Throwable error) {
 		String thread = Thread.currentThread().getName();
 		String text = String.valueOf(msg);
-		//  The ID of the work this thread is doing. A caller may have put it in front of the message: "[id] message"
-		String context = LogContext.get();
-		if( context != null && text.length() >= context.length() + 3 && text.charAt(0) == '['
-				&& text.startsWith(context, 1) && text.startsWith("] ", context.length() + 1) ) {
-			text = text.substring(context.length() + 3);
-		}
 		StringBuilder ret = new StringBuilder(160 + thread.length() + name.length() + text.length());
 		ret.append("{\"@timestamp\":\"");
 		appendTimestamp(ret, System.currentTimeMillis());
@@ -724,9 +715,6 @@ public class ParleyLogger implements System.Logger {
 		appendJsonField(ret, "ecs.version", ECS_VERSION);
 		appendJsonField(ret, "log.logger", name);
 		appendJsonField(ret, "process.thread.name", thread);
-		if( context != null ) {
-			appendJsonField(ret, "labels.context", context);
-		}
 		if( error != null ) {
 			appendJsonField(ret, "error.type", error.getClass().getName());
 			String errorMessage = error.getMessage();

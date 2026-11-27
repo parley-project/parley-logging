@@ -38,7 +38,6 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import us.bringardner.parley.logging.LogContext;
 import us.bringardner.parley.logging.ParleyLogger;
 
 /**
@@ -220,62 +219,6 @@ public class TestParleyLoggerJson {
 		assertEquals("java.lang.IllegalStateException", entry.get("error.type"));
 		assertFalse(entry.containsKey("error.message"), "No error.message when the exception has none");
 		assertNotNull(entry.get("error.stack_trace"));
-	}
-
-	@Test
-	public void testLogContextIsAFieldOfItsOwn() {
-		String name = "us.bringardner.parley.test.json.Context";
-		ByteArrayOutputStream out = new ByteArrayOutputStream();
-		PrintStream ps = new PrintStream(out, true, StandardCharsets.UTF_8);
-		ParleyLogger logger;
-		try {
-			//  The finder makes this logger when it is first asked for: the format is read then
-			System.setProperty(FORMAT, "json");
-			logger = (ParleyLogger) System.getLogger(name);
-		} finally {
-			System.clearProperty(FORMAT);
-		}
-		logger.setOut(ps);
-		logger.setErr(ps);
-		try {
-			logger.log(System.Logger.Level.WARNING, "before the session");
-			try (LogContext.Scope scope = LogContext.enter("Pop3Server-4127")) {
-				//  A caller that puts the ID in front of its message: "[Pop3Server-4127] Connected ..."
-				logger.log(System.Logger.Level.WARNING, "[Pop3Server-4127] Connected from 192.0.2.7");
-				logger.log(System.Logger.Level.ERROR, "[Pop3Server-4127] Failed", new IOException("reset"));
-				//  Not prefixed: no ID in the text, and still the thread's field
-				logger.log(System.Logger.Level.WARNING, "direct");
-				logger.log(System.Logger.Level.WARNING, "[Pop3Server-4127]no space, so not a prefix");
-				logger.log(System.Logger.Level.WARNING, "[Pop3Server-41270] another ID");
-			}
-			logger.log(System.Logger.Level.WARNING, "after the session");
-		} finally {
-			logger.setOut(null);
-			logger.setErr(null);
-		}
-
-		String[] lines = lines(out);
-		assertEquals(7, lines.length);
-		assertFalse(parse(lines[0]).containsKey("labels.context"), "No field without an ID");
-		assertEquals("before the session", parse(lines[0]).get("message"));
-
-		Map<String, String> entry = parse(lines[1]);
-		assertEquals("Pop3Server-4127", entry.get("labels.context"));
-		assertEquals("Connected from 192.0.2.7", entry.get("message"), "The ID is taken out of the message text");
-		assertEquals(List.of("@timestamp", "log.level", "message", "ecs.version", "log.logger", "process.thread.name", "labels.context"),
-				new ArrayList<>(entry.keySet()));
-
-		entry = parse(lines[2]);
-		assertEquals("Pop3Server-4127", entry.get("labels.context"));
-		assertEquals("Failed", entry.get("message"));
-		assertEquals("java.io.IOException", entry.get("error.type"));
-
-		assertEquals("Pop3Server-4127", parse(lines[3]).get("labels.context"));
-		assertEquals("direct", parse(lines[3]).get("message"));
-		assertEquals("[Pop3Server-4127]no space, so not a prefix", parse(lines[4]).get("message"));
-		assertEquals("[Pop3Server-41270] another ID", parse(lines[5]).get("message"));
-
-		assertFalse(parse(lines[6]).containsKey("labels.context"), "The ID ends with its scope");
 	}
 
 	@Test

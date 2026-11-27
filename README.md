@@ -89,7 +89,7 @@ Loki, CloudWatch and the like) can index its fields without parsing text, and a 
 inside its entry:
 
 ```json
-{"@timestamp":"2026-11-11T14:20:03.512-05:00","log.level":"INFO","message":"Login succeeded for tony","ecs.version":"1.2.0","log.logger":"us.bringardner.parley.pop3.server.Pop3Server","process.thread.name":"Pop3Server-12","labels.context":"Pop3Server-4127"}
+{"@timestamp":"2026-11-11T14:20:03.512-05:00","log.level":"INFO","message":"Login succeeded for tony","ecs.version":"1.2.0","log.logger":"us.bringardner.parley.pop3.server.Pop3Server","process.thread.name":"Pop3Server-12"}
 ```
 
 The field names are the [Elastic Common Schema](https://www.elastic.co/docs/reference/ecs/logging/intro)'s,
@@ -104,13 +104,13 @@ systems' in the same store:
 | `ecs.version` | The version of the schema the names are from. |
 | `log.logger` | The logger's name (for a Parley object, its class). |
 | `process.thread.name` | The thread that logged. |
-| `labels.context` | The ID of the work the thread is doing, when it has one: a server's session (`Pop3Server-4127`) or a queued message's ID (this module's `LogContext`; it keeps its own thread-local, so an ID parley-core's `LogContext` holds is not seen here). Filter on it to follow one connection or one message. In the text form the ID is in front of the message (`[Pop3Server-4127] Login ...`); here it is taken out of the message. |
 | `error.type`, `error.message`, `error.stack_trace` | An exception's class, its message (when it has one) and its stack trace, when the entry has an exception. |
 
 Every value is a string, and the fields are always in this order. The layout is fixed: an
 application that needs other fields or another layout can put Logback or Log4j behind `System.Logger`
-in place of parley-logging. An ID that an object puts in front of its own message while its thread
-has no `LogContext` (a connection logging outside a handler's call) stays in the message text.
+in place of parley-logging. A session ID that a Parley object puts in front of its message
+(`[Pop3Server-4127] ...`) stays in the message text; there is no field for it, and parley-logging does not
+parse it out.
 
 ## Building and testing
 
