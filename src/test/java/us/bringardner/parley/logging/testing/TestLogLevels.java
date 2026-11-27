@@ -31,7 +31,8 @@ public class TestLogLevels implements AfterEachCallback {
 
 	private static final class Setting {
 		final String original;
-		int open;
+		/** The levels of the scopes still open, in the order opened: the last one is in force */
+		final List<Object[]> open = new ArrayList<>();
 
 		Setting(String original) {
 			this.original = original;
@@ -60,13 +61,15 @@ public class TestLogLevels implements AfterEachCallback {
 
 	private static Scope set(String loggerName, Level level, boolean tracked) {
 		String key = ParleyLoggerFinder.levelProperty(loggerName);
+		Object[] entry = new Object[1];
 		synchronized (settings) {
 			Setting s = settings.get(key);
 			if( s == null ) {
 				s = new Setting(System.getProperty(key));
 				settings.put(key, s);
 			}
-			s.open++;
+			entry[0] = level.name();
+			s.open.add(entry);
 			System.setProperty(key, level.name());
 		}
 		Scope ret = new Scope() {
@@ -80,13 +83,17 @@ public class TestLogLevels implements AfterEachCallback {
 					}
 					closed = true;
 					Setting s = settings.get(key);
-					if( --s.open == 0 ) {
+					s.open.remove(entry);
+					if( s.open.isEmpty() ) {
 						settings.remove(key);
 						if( s.original == null ) {
 							System.clearProperty(key);
 						} else {
 							System.setProperty(key, s.original);
 						}
+					} else {
+						// the scope opened last that is still open is back in force
+						System.setProperty(key, (String)s.open.get(s.open.size()-1)[0]);
 					}
 				}
 				if( tracked ) {
