@@ -35,6 +35,12 @@
 	</properties>
 
 	<dependencies>
+		<!-- PlainJson.quote writes the JSON entries; it needs no implementation of the API at run time -->
+		<dependency>
+			<groupId>us.bringardner.parley</groupId>
+			<artifactId>parley-json-api</artifactId>
+			<version>${project.version}</version>
+		</dependency>
 		<dependency>
 			<groupId>org.junit.jupiter</groupId>
 			<artifactId>junit-jupiter</artifactId>

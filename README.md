@@ -5,7 +5,7 @@ Parley's own log writer, for **applications**: `ParleyLogger`, which writes one 
 `System.LoggerFinder` that makes it the JVM's `System.Logger`.
 
 - Java 11 or later
-- No dependencies: it compiles and runs without parley-core or any other Parley module
+- Its only dependency is parley-json-api (which has none itself), for writing the JSON form; it compiles and runs without parley-core or any other Parley module and needs no JSON implementation at run time
 - Apache License 2.0
 
 Parley's libraries log through parley-core's `BaseObject`, which can write to the JDK's `System.Logger`

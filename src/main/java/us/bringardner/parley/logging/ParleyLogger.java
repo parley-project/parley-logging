@@ -41,6 +41,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
+import us.bringardner.parley.json.PlainJson;
+
 
 /**
  * Parley's own log writer: a {@link System.Logger} that writes one line an entry
@@ -730,54 +732,9 @@ public class ParleyLogger implements System.Logger {
 		return ret.append('}').toString();
 	}
 
-	/** Appends ,"name":"value" (the name is one of ours and needs no escaping). */
+	/** Appends ,"name":"value" (the name is one of ours and needs no escaping; a quote, a backslash and every control character in the value are escaped, so an entry is always one line). */
 	private static void appendJsonField(StringBuilder out, String name, String value) {
-		out.append(",\"").append(name).append("\":\"");
-		appendJsonText(out, value);
-		out.append('"');
-	}
-
-	/**
-	 * Appends text as the inside of a JSON string: a quote, a backslash and every control character
-	 * (a line end, a tab ...) are escaped, so an entry is always one line and valid JSON.
-	 */
-	static void appendJsonText(StringBuilder out, String text) {
-		//  Most text needs no escaping: what lies between two characters that do is copied in one piece
-		int start = 0;
-		int n = text.length();
-		for(int i = 0; i < n; i++) {
-			char c = text.charAt(i);
-			if( c >= 0x20 && c != '"' && c != '\\' && c != 0x7f && c != 0x2028 && c != 0x2029 ) {
-				continue;
-			}
-			out.append(text, start, i);
-			start = i + 1;
-			switch (c) {
-			case '"':
-				out.append("\\\"");
-				break;
-			case '\\':
-				out.append("\\\\");
-				break;
-			case '\n':
-				out.append("\\n");
-				break;
-			case '\r':
-				out.append("\\r");
-				break;
-			case '\t':
-				out.append("\\t");
-				break;
-			default:
-				//  Other control characters, and the two Unicode line separators that some JSON readers take as line ends
-				out.append("\\u");
-				String hex = Integer.toHexString(c);
-				for(int pad = hex.length(); pad < 4; pad++) {
-					out.append('0');
-				}
-				out.append(hex);
-			}
-		}
-		out.append(text, start, n);
+		out.append(",\"").append(name).append("\":");
+		PlainJson.quote(out, value);
 	}
 }
