@@ -48,7 +48,7 @@ is used as it is (`parley.log.level.javax.management`, then `parley.log.level.ja
   starts) counts.
 - Any other logger (the JDK's, JMX's, HttpClient's) is made once per name and reads its settings then.
 
-Levels come only from these settings: a logger has no `setLevel`. A level is strict, as in Log4j:
+Levels come only from these settings (a `LogFilter`, below, can decide otherwise): a logger has no `setLevel`. A level is strict, as in Log4j:
 `OFF` (or `NONE`) lets nothing through, not even `ERROR`. The values are the `System.Logger.Level` names
 (`ALL`, `TRACE`, `DEBUG`, `INFO`, `WARNING`, `ERROR`, `OFF`); `NONE`, `WARN`, `SEVERE`, `FATAL`, `FINE`,
 `FINER` and `FINEST` are accepted too. `TRACE` is finer than `DEBUG`.
@@ -97,6 +97,26 @@ A receiver gets what every `ParleyLogger` writes, including loggers made after i
 what the levels let through. It is called on the thread that logs, so it has to be thread safe and quick.
 What it logs itself is written but not passed back to it, and if it throws, the entry is still written and
 the first failure is reported on `System.err`.
+
+## Filtering entries
+
+Levels go by a logger's name. A `LogFilter` can also go by the thread that logs or by the message, to turn
+one server up while the others stay as they are:
+
+```java
+ParleyLogger.setFilter(new LogFilter() {
+    public boolean mightWrite(System.Logger.Level level, String logger) {
+        return Thread.currentThread().getName().startsWith("FtpServer");
+    }
+    public Boolean decide(System.Logger.Level level, String logger, String thread, String message) {
+        return thread.startsWith("FtpServer") ? Boolean.TRUE : null; // null: the logger's level decides
+    }
+});
+```
+
+`decide` can also drop an entry the level lets through. There is one filter at a time; `setFilter(null)`
+removes it. `mightWrite` is needed because `isLoggable` is asked before there is a message; while it says
+true, messages are built that `decide` may then drop.
 
 ## JSON entries
 

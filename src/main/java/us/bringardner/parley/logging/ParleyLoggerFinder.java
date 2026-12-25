@@ -202,7 +202,7 @@ public class ParleyLoggerFinder extends System.LoggerFinder {
 		}
 
 		@Override
-		public boolean isLoggable(Level target) {
+		protected boolean levelAllows(Level target) {
 			return allows(levelFor(keys), target);
 		}
 

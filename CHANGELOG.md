@@ -4,6 +4,9 @@
 
 ### Added (2026-12-25: log receivers)
 
+- **`LogFilter`**, set with `ParleyLogger.setFilter`, decides which entries are written by the thread and message
+  as well as the logger name, so one server's entries can be turned up or down. A subclass of `ParleyLogger` that
+  changes the level overrides `levelAllows` (it was `isLoggable`).
 - **`LogReceiver`**, added with `ParleyLogger.addReceiver`, gets the time, level, logger name, thread, message
   and exception of every entry any `ParleyLogger` writes.
 

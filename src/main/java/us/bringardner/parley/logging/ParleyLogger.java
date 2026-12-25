@@ -53,6 +53,9 @@ import us.bringardner.parley.json.PlainJson;
  * System.err or a log file. {@link ParleyLoggerFinder} makes it the JVM's System.Logger, so that
  * everything that logs through System.Logger (the JDK, libraries, an application) is written here.
  * <p>
+ * A {@link LogFilter} set with {@link #setFilter(LogFilter)} decides which entries are written by more than the
+ * logger's name.
+ * <p>
  * A {@link LogReceiver} added with {@link #addReceiver(LogReceiver)} also gets every entry that is written.
  * <p>
  * With {@value #PROPERTY_LOG_FORMAT} set to json, an entry is one JSON object on a line instead
@@ -206,6 +209,10 @@ public class ParleyLogger implements System.Logger {
 
 	//  Shared by every ParleyLogger, so a receiver also gets what loggers made later write
 	private static final CopyOnWriteArrayList<LogReceiver> receivers = new CopyOnWriteArrayList<>();
+	private static volatile LogFilter filter;
+	private static volatile boolean filterFailed;
+	//  Set while a thread is inside the filter, so what the filter logs is left to the levels
+	private static final ThreadLocal<Boolean> filtering = new ThreadLocal<>();
 	//  Set while a thread is inside the receivers, so what a receiver logs is not passed back to them
 	private static final ThreadLocal<Boolean> receiving = new ThreadLocal<>();
 	//  The receivers whose failure has been reported: each is reported once
@@ -229,6 +236,69 @@ public class ParleyLogger implements System.Logger {
 	public static void removeReceiver(LogReceiver receiver) {
 		receivers.remove(receiver);
 		failed.remove(receiver);
+	}
+
+	/**
+	 * Have a filter decide which entries every ParleyLogger writes, including loggers made later.
+	 * There is one at a time.
+	 *
+	 * @param newFilter the filter, or null for the levels alone
+	 */
+	public static void setFilter(LogFilter newFilter) {
+		filter = newFilter;
+		filterFailed = false;
+	}
+
+	/** @return the filter, or null */
+	public static LogFilter getFilter() {
+		return filter;
+	}
+
+	/** @return the filter to ask on this thread, or null */
+	private static LogFilter currentFilter() {
+		LogFilter ret = filter;
+		return ret == null || filtering.get() != null ? null : ret;
+	}
+
+	private boolean mightWrite(LogFilter f, Level target) {
+		if( target == Level.OFF ) {
+			return false;
+		}
+		filtering.set(Boolean.TRUE);
+		try {
+			return f.mightWrite(target, name);
+		} catch (RuntimeException e) {
+			filterFailed(e);
+			return false;
+		} finally {
+			filtering.remove();
+		}
+	}
+
+	/** @return true if an entry that the level or the filter may want is to be written */
+	private boolean wanted(LogFilter f, Level target, String msg) {
+		if( f == null ) {
+			return true;
+		}
+		Boolean ret = null;
+		if( target != Level.OFF ) {
+			filtering.set(Boolean.TRUE);
+			try {
+				ret = f.decide(target, name, Thread.currentThread().getName(), msg);
+			} catch (RuntimeException e) {
+				filterFailed(e);
+			} finally {
+				filtering.remove();
+			}
+		}
+		return ret != null ? ret.booleanValue() : levelAllows(target);
+	}
+
+	private static void filterFailed(RuntimeException e) {
+		if( !filterFailed ) {
+			filterFailed = true;
+			System.err.println("ParleyLogger: the log filter failed ("+e+"). The levels decide.");
+		}
 	}
 
 	private void deliver(Level level, String msg, Throwable error) {
@@ -313,16 +383,36 @@ public class ParleyLogger implements System.Logger {
 		}
 	}
 
+	/**
+	 * @return true if the level lets the entry through, or a {@link LogFilter} may want it
+	 */
 	@Override
 	public boolean isLoggable(Level target) {
+		if( levelAllows(target) ) {
+			return true;
+		}
+		LogFilter f = currentFilter();
+		return f != null && mightWrite(f, target);
+	}
+
+	/**
+	 * @param target an entry's level
+	 * @return true if this logger's level lets it through, whatever a filter says
+	 */
+	protected boolean levelAllows(Level target) {
 		return allows(level, target);
 	}
 
 	@Override
 	public void log(Level target, ResourceBundle bundle, String msg, Throwable error) {
-		if( isLoggable(target) ) {
+		//  One read of the filter, so the two questions go to the same one
+		LogFilter f = currentFilter();
+		if( levelAllows(target) || (f != null && mightWrite(f, target)) ) {
 			Level l = target;
 			String text = localize(bundle, msg);
+			if( !wanted(f, l, text) ) {
+				return;
+			}
 			if( error == null ) {
 				logMessage(l, text, l == Level.ERROR ? getErr() : getOut());
 			} else {
@@ -334,7 +424,8 @@ public class ParleyLogger implements System.Logger {
 
 	@Override
 	public void log(Level target, ResourceBundle bundle, String format, Object... params) {
-		if( isLoggable(target) ) {
+		LogFilter f = currentFilter();
+		if( levelAllows(target) || (f != null && mightWrite(f, target)) ) {
 			Level l = target;
 			String text = localize(bundle, format);
 			if( params != null && params.length > 0 ) {
@@ -343,6 +434,9 @@ public class ParleyLogger implements System.Logger {
 				} catch (IllegalArgumentException e) {
 					//  Not a valid pattern: the text as it is
 				}
+			}
+			if( !wanted(f, l, text) ) {
+				return;
 			}
 			logMessage(l, text, l == Level.ERROR ? getErr() : getOut());
 			deliver(l, text, null);
