@@ -2,6 +2,11 @@
 
 ## parley-logging 2.0.0 (unreleased)
 
+### Added (2026-12-25: log receivers)
+
+- **`LogReceiver`**, added with `ParleyLogger.addReceiver`, gets the time, level, logger name, thread, message
+  and exception of every entry any `ParleyLogger` writes.
+
 ### Changed (2026-12-05: parley-json-api)
 
 - **The JSON form is written with `PlainJson.quote` from parley-json-api** instead of a copy of the escaping code here, so this module has one dependency, parley-json-api (no dependencies of its own, and no JSON implementation is needed at run time). Output is the same except that a backspace and a form feed are written as `\b` and `\f`, the DEL character (U+007F) is no longer escaped, and a lone surrogate is escaped as `\udxxx` (all valid JSON).

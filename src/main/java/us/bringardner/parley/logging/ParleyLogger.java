@@ -35,8 +35,11 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.MissingResourceException;
+import java.util.Objects;
 import java.util.ResourceBundle;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -49,6 +52,8 @@ import us.bringardner.parley.json.PlainJson;
  * ({@code yyyy-MM-dd'T'HH:mm:ss.SSS+HH:MM [thread] LEVEL name - message}, then any stack trace) to System.out,
  * System.err or a log file. {@link ParleyLoggerFinder} makes it the JVM's System.Logger, so that
  * everything that logs through System.Logger (the JDK, libraries, an application) is written here.
+ * <p>
+ * A {@link LogReceiver} added with {@link #addReceiver(LogReceiver)} also gets every entry that is written.
  * <p>
  * With {@value #PROPERTY_LOG_FORMAT} set to json, an entry is one JSON object on a line instead
  * (see {@link #PROPERTY_LOG_FORMAT}), for a log store that indexes fields.
@@ -199,6 +204,56 @@ public class ParleyLogger implements System.Logger {
 		}
 	}
 
+	//  Shared by every ParleyLogger, so a receiver also gets what loggers made later write
+	private static final CopyOnWriteArrayList<LogReceiver> receivers = new CopyOnWriteArrayList<>();
+	//  Set while a thread is inside the receivers, so what a receiver logs is not passed back to them
+	private static final ThreadLocal<Boolean> receiving = new ThreadLocal<>();
+	//  The receivers whose failure has been reported: each is reported once
+	private static final Set<LogReceiver> failed = ConcurrentHashMap.newKeySet();
+
+	/**
+	 * Pass every entry that any ParleyLogger writes from now on to a receiver, as well as writing it.
+	 * Adding a receiver that is already added does nothing.
+	 *
+	 * @param receiver gets the entries
+	 */
+	public static void addReceiver(LogReceiver receiver) {
+		receivers.addIfAbsent(Objects.requireNonNull(receiver, "receiver"));
+	}
+
+	/**
+	 * Stop passing entries to a receiver. A receiver that was not added is ignored.
+	 *
+	 * @param receiver one added with {@link #addReceiver(LogReceiver)}
+	 */
+	public static void removeReceiver(LogReceiver receiver) {
+		receivers.remove(receiver);
+		failed.remove(receiver);
+	}
+
+	private void deliver(Level level, String msg, Throwable error) {
+		if( receivers.isEmpty() || receiving.get() != null ) {
+			return;
+		}
+		receiving.set(Boolean.TRUE);
+		try {
+			long time = System.currentTimeMillis();
+			String thread = Thread.currentThread().getName();
+			for(LogReceiver receiver : receivers) {
+				try {
+					receiver.receive(time, level, name, thread, msg, error);
+				} catch (RuntimeException e) {
+					//  Logging must not fail because of a receiver
+					if( failed.add(receiver) ) {
+						System.err.println("ParleyLogger: a log receiver failed ("+e+"). Entries are still written.");
+					}
+				}
+			}
+		} finally {
+			receiving.remove();
+		}
+	}
+
 	@Override
 	public String getName() {
 		return name;
@@ -273,6 +328,7 @@ public class ParleyLogger implements System.Logger {
 			} else {
 				logMessage(l, text, error, getErr());
 			}
+			deliver(l, text, error);
 		}
 	}
 
@@ -289,6 +345,7 @@ public class ParleyLogger implements System.Logger {
 				}
 			}
 			logMessage(l, text, l == Level.ERROR ? getErr() : getOut());
+			deliver(l, text, null);
 		}
 	}
 

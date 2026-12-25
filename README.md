@@ -82,6 +82,22 @@ within a second; a file emptied in place (`copytruncate`) is written to from its
 `ParleyLogger.closeLogFiles()` flushes and closes all log files so they can be moved (Windows won't
 move an open file); the next entry opens the file again.
 
+## Receiving entries
+
+Code in the same JVM can get each entry as it is written, to show it in a page for instance:
+
+```java
+LogReceiver receiver = (time, level, logger, thread, message, error) -> entries.add(message);
+ParleyLogger.addReceiver(receiver);
+// ...
+ParleyLogger.removeReceiver(receiver);
+```
+
+A receiver gets what every `ParleyLogger` writes, including loggers made after it was added. It only gets
+what the levels let through. It is called on the thread that logs, so it has to be thread safe and quick.
+What it logs itself is written but not passed back to it, and if it throws, the entry is still written and
+the first failure is reported on `System.err`.
+
 ## JSON entries
 
 With `-Dparley.log.format=json` every entry is one JSON object on one line, so a log store (Elastic,
