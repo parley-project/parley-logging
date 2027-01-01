@@ -2,6 +2,10 @@
 
 ## parley-logging 2.0.0 (unreleased)
 
+### Changed (2026-12-31: the rolling log file can be used by others)
+
+- `ParleyLogger.LogFileStream`, the log file that is renamed when it grows too large, is public, with its
+  constructor and `ParleyLogger.parseSize`.
 ### Added (2026-12-25: log receivers)
 
 - **`LogFilter`**, set with `ParleyLogger.setFilter`, decides which entries are written by the thread and message
