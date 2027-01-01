@@ -615,7 +615,7 @@ public class ParleyLogger implements System.Logger {
 	 * @param value a size in bytes, or with a K, M or G suffix (an optional B after it is allowed: "10MB")
 	 * @return the size in bytes, 0 for null, empty or invalid values
 	 */
-	static long parseSize(String value) {
+	public static long parseSize(String value) {
 		if( value == null || value.trim().isEmpty() ) {
 			return 0;
 		}
@@ -654,7 +654,7 @@ public class ParleyLogger implements System.Logger {
 	 * program (logrotate, say) has moved or deleted it, a new file is started under the same name.
 	 * Before, entries went on being written to the moved (or deleted) file, and the new one stayed empty.
 	 */
-	static final class LogFileStream extends OutputStream {
+	public static class LogFileStream extends OutputStream {
 		/** How often (milliseconds) a write checks that the file hasn't been moved or deleted. */
 		static final long CHECK_MILLIS = 1000;
 
@@ -670,7 +670,14 @@ public class ParleyLogger implements System.Logger {
 		//  true from the first failed write until a write works again, so each failure is reported once
 		private boolean failing;
 
-		LogFileStream(File file, long maxSize, int count) throws IOException {
+		/**
+		 * @param file    appended to; its folder must exist
+		 * @param maxSize when a write would make the file larger than this it is renamed to file.1 and a new one
+		 *                started; 0 for no limit
+		 * @param count   how many old files are kept
+		 * @throws IOException if the file can't be opened
+		 */
+		public LogFileStream(File file, long maxSize, int count) throws IOException {
 			this.file = file;
 			this.maxSize = maxSize;
 			this.count = Math.max(count, 0);
